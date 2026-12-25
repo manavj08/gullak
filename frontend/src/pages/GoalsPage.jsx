@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchGoals, createGoal, addFundsToGoal, deleteGoal, fetchGullakSummary } from '../api/endpoints';
 import { formatMoney, toApiAmount } from '../utils/money';
-import { Card, Field, Input, Button, Banner, EmptyState, Spinner } from '../components/ui';
+import { Card, Field, Input, Button, Banner, EmptyState, Spinner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import GullakMark from '../components/GullakMark';
 import './GoalsPage.css';
 
@@ -10,15 +11,23 @@ export default function GoalsPage() {
   const [goals, setGoals] = useState(null);
   const [summary, setSummary] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const load = async () => {
-    const [goalsRes, summaryRes] = await Promise.all([fetchGoals(), fetchGullakSummary()]);
-    setGoals(goalsRes.data.results ?? goalsRes.data);
-    setSummary(summaryRes.data);
+    setLoadError('');
+    try {
+      const [goalsRes, summaryRes] = await Promise.all([fetchGoals(), fetchGullakSummary()]);
+      setGoals(goalsRes.data.results ?? goalsRes.data);
+      setSummary(summaryRes.data);
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load your goals.'));
+    }
   };
 
   useEffect(() => { load(); }, []);
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (goals === null || summary === null) return <Spinner label="Loading goals" />;
 
   const gullakTotal = Number(summary.gullak_total);
@@ -61,6 +70,8 @@ export default function GoalsPage() {
         </div>
       </Card>
 
+      {actionError && <Banner tone="warn">{actionError}</Banner>}
+
       {showForm && <NewGoalForm onCreated={() => { setShowForm(false); load(); }} />}
 
       {goals.length === 0 ? (
@@ -72,7 +83,7 @@ export default function GoalsPage() {
       ) : (
         <div className="goals-list">
           {goals.map((g) => (
-            <GoalCard key={g.id} goal={g} onChange={load} />
+            <GoalCard key={g.id} goal={g} onChange={load} onError={setActionError} />
           ))}
         </div>
       )}
@@ -95,7 +106,7 @@ function NewGoalForm({ onCreated }) {
       await createGoal({ name, target_amount: toApiAmount(target), deadline: deadline || null });
       onCreated();
     } catch (err) {
-      setError(err.response?.data?.target_amount?.[0] || 'Could not create goal.');
+      setError(getApiError(err, 'Could not create goal.'));
     } finally {
       setSubmitting(false);
     }
@@ -121,7 +132,7 @@ function NewGoalForm({ onCreated }) {
   );
 }
 
-function GoalCard({ goal, onChange }) {
+function GoalCard({ goal, onChange, onError }) {
   const [addingFunds, setAddingFunds] = useState(false);
   const [addAmount, setAddAmount] = useState('');
   const [error, setError] = useState('');
@@ -137,7 +148,7 @@ function GoalCard({ goal, onChange }) {
       setAddAmount('');
       onChange();
     } catch (err) {
-      setError(err.response?.data?.add_amount?.[0] || 'Could not add funds.');
+      setError(getApiError(err, 'Could not add funds.'));
     } finally {
       setSubmitting(false);
     }
@@ -145,8 +156,17 @@ function GoalCard({ goal, onChange }) {
 
   const handleDelete = async () => {
     if (!window.confirm(`Delete goal "${goal.name}"? Its allocated funds return to unallocated Gullak.`)) return;
-    await deleteGoal(goal.id);
-    onChange();
+    onError('');
+    setSubmitting(true);
+    try {
+      await deleteGoal(goal.id);
+      await onChange();
+    } catch (err) {
+      // Previously a failed delete threw silently and the card just stayed put.
+      onError(getApiError(err, 'Could not delete that goal.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -189,7 +209,9 @@ function GoalCard({ goal, onChange }) {
       ) : (
         <div className="action-row">
           <Button size="sm" variant="secondary" onClick={() => setAddingFunds(true)}>Add funds</Button>
-          <Button size="sm" variant="ghost" onClick={handleDelete}>Delete</Button>
+          <Button size="sm" variant="ghost" onClick={handleDelete} disabled={submitting}>
+            {submitting ? 'Deleting…' : 'Delete'}
+          </Button>
         </div>
       )}
     </Card>

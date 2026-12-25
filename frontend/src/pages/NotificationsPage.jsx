@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   fetchNotifications, respondToInvite, respondToAdminTransfer,
 } from '../api/endpoints';
-import { Card, Button, Banner, EmptyState, Spinner } from '../components/ui';
+import { Card, Button, Banner, EmptyState, Spinner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
+import { announceNotificationsRead } from '../utils/appEvents';
 import './NotificationsPage.css';
 
 const TYPE_LABEL = {
@@ -21,9 +23,20 @@ export default function NotificationsPage() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
 
+  const [loadError, setLoadError] = useState('');
+
   const load = async () => {
-    const { data } = await fetchNotifications();
-    setNotifications(data.results ?? data);
+    setLoadError('');
+    try {
+      const { data } = await fetchNotifications();
+      setNotifications(data.results ?? data);
+      // Listing marks these read server-side. The header badge only re-read its
+      // count on navigation, so it kept showing the old number until you left
+      // the page — this tells it to refresh right away.
+      announceNotificationsRead();
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load your notifications.'));
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -35,7 +48,7 @@ export default function NotificationsPage() {
       await respondToInvite(notification.related_invite, accept);
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not respond to invite.');
+      setError(getApiError(err, 'Could not respond to invite.'));
     } finally {
       setBusyId(null);
     }
@@ -48,12 +61,13 @@ export default function NotificationsPage() {
       await respondToAdminTransfer(notification.related_admin_transfer, accept);
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not respond to request.');
+      setError(getApiError(err, 'Could not respond to request.'));
     } finally {
       setBusyId(null);
     }
   };
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (notifications === null) return <Spinner label="Loading notifications" />;
 
   return (

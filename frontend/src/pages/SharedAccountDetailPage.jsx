@@ -7,7 +7,8 @@ import {
 import { formatMoney, toApiAmount } from '../utils/money';
 import { newClientRequestId } from '../utils/idempotency';
 import { useAuth } from '../context/AuthContext';
-import { Card, Field, Input, Select, Button, Banner, Spinner } from '../components/ui';
+import { Card, Field, Input, Select, Button, Banner, Spinner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './SharedAccountDetailPage.css';
 
 export default function SharedAccountDetailPage() {
@@ -25,20 +26,34 @@ export default function SharedAccountDetailPage() {
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const [loadError, setLoadError] = useState('');
+
   const load = async () => {
-    const { data } = await fetchSharedAccountDetail(id);
-    setDetail(data);
+    setLoadError('');
+    try {
+      const { data } = await fetchSharedAccountDetail(id);
+      setDetail(data);
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load this shared account.'));
+    }
   };
 
   const loadMyAccounts = async () => {
-    const { data } = await fetchAccounts({ is_archived: false });
-    const spendable = (data.results ?? data).filter((a) => a.is_block_capable);
-    setMyAccounts(spendable);
-    if (spendable.length > 0 && !sourceAccountId) setSourceAccountId(String(spendable[0].id));
+    try {
+      const { data } = await fetchAccounts({ is_archived: false });
+      const spendable = (data.results ?? data).filter((a) => a.is_block_capable);
+      setMyAccounts(spendable);
+      if (spendable.length > 0 && !sourceAccountId) setSourceAccountId(String(spendable[0].id));
+    } catch (err) {
+      setError(getApiError(err, 'Could not load your accounts.'));
+    }
   };
 
-  useEffect(() => { load(); loadMyAccounts(); }, [id]);
+  const reload = () => { load(); loadMyAccounts(); };
 
+  useEffect(() => { reload(); /* eslint-disable-next-line */ }, [id]);
+
+  if (loadError) return <ErrorState message={loadError} onRetry={reload} />;
   if (!detail) return <Spinner label="Loading account" />;
 
   const { account, members, visibility, occasion, common_goals: commonGoals } = detail;
@@ -46,6 +61,7 @@ export default function SharedAccountDetailPage() {
   const isAdmin = myMembership?.role === 'admin';
   const isGroup = account.owner_type === 'shared_group';
   const pooledTotal = Number(account.block_balance || 0);
+  const sourceAccount = myAccounts.find((a) => String(a.id) === String(sourceAccountId));
 
   const resetFlow = () => { setMode(null); setAmount(''); setError(''); setMessage(''); };
 
@@ -59,7 +75,7 @@ export default function SharedAccountDetailPage() {
       await Promise.all([load(), loadMyAccounts()]);
       resetFlow();
     } catch (err) {
-      setError(err.response?.data?.amount || err.response?.data?.detail || 'Could not contribute.');
+      setError(getApiError(err, 'Could not contribute.'));
     } finally { setSubmitting(false); }
   };
 
@@ -73,7 +89,7 @@ export default function SharedAccountDetailPage() {
       await Promise.all([load(), loadMyAccounts()]);
       resetFlow();
     } catch (err) {
-      setError(err.response?.data?.amount || err.response?.data?.detail || 'Could not unblock.');
+      setError(getApiError(err, 'Could not unblock.'));
     } finally { setSubmitting(false); }
   };
 
@@ -85,7 +101,7 @@ export default function SharedAccountDetailPage() {
       setMessage(`Invite sent to ${inviteUsername.trim()}.`);
       setInviteUsername('');
     } catch (err) {
-      setError(err.response?.data?.invited_username || 'Could not send invite.');
+      setError(getApiError(err, 'Could not send invite.'));
     } finally { setSubmitting(false); }
   };
 
@@ -97,7 +113,7 @@ export default function SharedAccountDetailPage() {
       setMessage(`Admin request sent to ${transferUsername.trim()}. They must accept before it takes effect.`);
       setTransferUsername('');
     } catch (err) {
-      setError(err.response?.data?.target_username || err.response?.data?.detail || 'Could not send request.');
+      setError(getApiError(err, 'Could not send request.'));
     } finally { setSubmitting(false); }
   };
 
@@ -107,7 +123,7 @@ export default function SharedAccountDetailPage() {
       await leaveSharedAccount(id);
       navigate('/shared-accounts');
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not leave the account.');
+      setError(getApiError(err, 'Could not leave the account.'));
     }
   };
 
@@ -117,7 +133,7 @@ export default function SharedAccountDetailPage() {
       await removeGroupMember(id, username);
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not remove member.');
+      setError(getApiError(err, 'Could not remove member.'));
     }
   };
 
@@ -174,11 +190,11 @@ export default function SharedAccountDetailPage() {
                 {myAccounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({formatMoney(Number(a.unblock_balance))})</option>)}
               </Select>
             </Field>
-            <Field label="Amount">
+            <Field label="Amount" hint={sourceAccount ? `Available in that account: ${formatMoney(Number(sourceAccount.unblock_balance))}` : undefined}>
               <Input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
             </Field>
             <div className="shared-detail__form-actions">
-              <Button type="submit" disabled={submitting}>{submitting ? 'Contributing…' : 'Contribute'}</Button>
+              <Button type="submit" disabled={submitting || !amount}>{submitting ? 'Contributing…' : 'Contribute'}</Button>
               <Button type="button" variant="secondary" onClick={resetFlow}>Cancel</Button>
             </div>
           </form>
@@ -198,7 +214,7 @@ export default function SharedAccountDetailPage() {
               <Input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
             </Field>
             <div className="shared-detail__form-actions">
-              <Button type="submit" disabled={submitting}>{submitting ? 'Unblocking…' : 'Unblock'}</Button>
+              <Button type="submit" disabled={submitting || !amount}>{submitting ? 'Unblocking…' : 'Unblock'}</Button>
               <Button type="button" variant="secondary" onClick={resetFlow}>Cancel</Button>
             </div>
           </form>

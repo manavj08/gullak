@@ -38,3 +38,9 @@
 .create-shared__done {
   margin-top: 16px;
 }
+
+.create-shared__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

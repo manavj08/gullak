@@ -1,21 +1,32 @@
-import { useEffect, useState, lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   fetchGullakSummary, fetchAccounts, fetchStreakSummary, checkIn, fetchTransactions,
   fetchPendingDeductions, resolvePendingDeduction, fetchGoals,
 } from '../api/endpoints';
 import { formatMoney, todayLocalISO, categoryLabel, accountCategoryLabel } from '../utils/money';
 import GullakMark from '../components/GullakMark';
-import { Card, Spinner, Button, Banner, Field, Input } from '../components/ui';
+import OnboardingCard from '../components/OnboardingCard';
+import { Card, Spinner, Button, Banner, Field, Input, ErrorState } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { getApiError } from '../utils/apiError';
+import { announceStreakUpdated } from '../utils/appEvents';
+import { isFreshAccount } from '../utils/onboarding';
 import './HomePage.css';
 
 // Lazy-loaded so the recharts library (and its d3 dependencies) ship as a
 // separate chunk instead of bloating the main app bundle every page needs.
 const NetWorthChart = lazy(() => import('../components/NetWorthChart'));
 const SpendByCategoryChart = lazy(() => import('../components/SpendByCategoryChart'));
-import './HomePage.css';
+
+// Only bounce someone to the welcome screen once per session — a first-time
+// user who deliberately navigates back to Home shouldn't be sent round again.
+const WELCOME_REDIRECT_KEY = 'gullak_welcome_offered';
 
 export default function HomePage() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const redirectCheckedRef = useRef(false);
   const [summary, setSummary] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [streak, setStreak] = useState(null);
@@ -23,43 +34,74 @@ export default function HomePage() {
   const [pendingDeductions, setPendingDeductions] = useState([]);
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [checkingIn, setCheckingIn] = useState(false);
+  const [checkInError, setCheckInError] = useState('');
 
   const today = todayLocalISO();
 
+  // Six calls in parallel. Previously any single failure escaped the promise and
+  // setLoading(false) never ran, so the whole page sat on a spinner forever.
   const load = async () => {
     setLoading(true);
-    const [summaryRes, accountsRes, streakRes, txnRes, pendingRes, goalsRes] = await Promise.all([
-      fetchGullakSummary(),
-      fetchAccounts({ is_archived: false }),
-      fetchStreakSummary(today),
-      fetchTransactions({ ordering: '-timestamp' }),
-      fetchPendingDeductions(),
-      fetchGoals(),
-    ]);
-    setSummary(summaryRes.data);
-    setAccounts(accountsRes.data.results ?? accountsRes.data);
-    setStreak(streakRes.data);
-    setRecentTxns((txnRes.data.results ?? txnRes.data).slice(0, 5));
-    setPendingDeductions(pendingRes.data.results ?? pendingRes.data);
-    setGoals(goalsRes.data.results ?? goalsRes.data);
-    setLoading(false);
+    setLoadError('');
+    try {
+      const [summaryRes, accountsRes, streakRes, txnRes, pendingRes, goalsRes] = await Promise.all([
+        fetchGullakSummary(),
+        fetchAccounts({ is_archived: false }),
+        fetchStreakSummary(today),
+        fetchTransactions({ ordering: '-timestamp' }),
+        fetchPendingDeductions(),
+        fetchGoals(),
+      ]);
+      setSummary(summaryRes.data);
+      setAccounts(accountsRes.data.results ?? accountsRes.data);
+      setStreak(streakRes.data);
+      setRecentTxns((txnRes.data.results ?? txnRes.data).slice(0, 5));
+      setPendingDeductions(pendingRes.data.results ?? pendingRes.data);
+      setGoals(goalsRes.data.results ?? goalsRes.data);
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load your Gullak.'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
 
+  // A brand-new account landing on an empty Home isn't much use — send them to
+  // the guided setup instead, once, and only if they haven't dismissed it.
+  useEffect(() => {
+    if (loading || !summary || redirectCheckedRef.current) return;
+    redirectCheckedRef.current = true;
+    if (user?.onboarding_dismissed) return;
+    if (sessionStorage.getItem(WELCOME_REDIRECT_KEY)) return;
+    if (isFreshAccount({ accounts, goals, gullakTotal: summary.gullak_total })) {
+      sessionStorage.setItem(WELCOME_REDIRECT_KEY, '1');
+      navigate('/welcome', { replace: true });
+    }
+  }, [loading, summary, accounts, goals, user, navigate]);
+
   const handleCheckIn = async () => {
     setCheckingIn(true);
+    setCheckInError('');
     try {
       await checkIn(today);
       const streakRes = await fetchStreakSummary(today);
       setStreak(streakRes.data);
+      // The header mirrors this number, so it has to be told to re-read.
+      announceStreakUpdated();
+    } catch (err) {
+      setCheckInError(getApiError(err, 'Could not save your check-in.'));
     } finally {
       setCheckingIn(false);
     }
   };
 
   if (loading) return <Spinner label="Loading your Gullak" />;
+  if (loadError || !summary) {
+    return <ErrorState message={loadError || 'Could not load your Gullak.'} onRetry={load} retrying={loading} />;
+  }
 
   // Gullak has its own dedicated card/page under Accounts — don't duplicate it in this mini-grid.
   const spendableAccounts = accounts.filter((a) => a.is_block_capable && a.category !== 'gullak');
@@ -81,6 +123,8 @@ export default function HomePage() {
         />
       )}
 
+      <OnboardingCard accounts={accounts} goals={goals} gullakTotal={summary.gullak_total} />
+
       <Card className="gullak-hero">
         <p className="gullak-hero__label">Total in Gullak</p>
         <p className="gullak-hero__amount">{formatMoney(summary.gullak_total)}</p>
@@ -90,11 +134,13 @@ export default function HomePage() {
       </Card>
 
       <section className="home-section home-analytics">
-        <Suspense fallback={<Spinner label="Loading charts" />}>
+        <Suspense fallback={<Spinner label="Loading charts" compact />}>
           <NetWorthChart />
           <SpendByCategoryChart />
         </Suspense>
       </section>
+
+      {checkInError && <Banner tone="warn">{checkInError}</Banner>}
 
       {!streak?.checked_in_today && (
         <Banner tone="info">
@@ -125,7 +171,11 @@ export default function HomePage() {
               <Card key={a.id} className="account-mini">
                 <p className="account-mini__cat">{accountCategoryLabel(a.category)}</p>
                 <p className="account-mini__name">{a.name}</p>
-                <p className="account-mini__balance">{formatMoney(a.unblock_balance)}</p>
+                <p className="account-mini__balance">{formatMoney(a.total_balance)}</p>
+                <p className="account-mini__split">
+                  {formatMoney(a.unblock_balance)} available
+                  {Number(a.gullak_saved) > 0 && ` · ${formatMoney(a.gullak_saved)} saved`}
+                </p>
               </Card>
             ))}
           </div>
@@ -145,7 +195,12 @@ export default function HomePage() {
               <div className="txn-row" key={t.id}>
                 <div>
                   <p className="txn-row__note">{t.note || categoryLabel(t.category)}</p>
-                  <p className="txn-row__meta">{categoryLabel(t.category)} · {new Date(t.timestamp).toLocaleDateString()}</p>
+                  <p className="txn-row__meta">
+                    {t.counterparty && (t.type === 'lend' || t.type === 'borrow')
+                      ? `${t.type === 'lend' ? 'Lent to' : 'Borrowed from'} ${t.counterparty}`
+                      : categoryLabel(t.category)}
+                    {' · '}{new Date(t.timestamp).toLocaleDateString()}
+                  </p>
                 </div>
                 <p className={`txn-row__amount txn-row__amount--${signClass(t.type)}`}>
                   {sign(t.type)}{formatMoney(t.amount)}
@@ -190,7 +245,7 @@ function PendingDeductionModal({ deduction, goals, onResolved }) {
       ]);
       await onResolved();
     } catch (err) {
-      setError(err.response?.data?.allocations?.[0] || err.response?.data?.detail || 'Could not resolve this.');
+      setError(getApiError(err, 'Could not resolve this.'));
     } finally {
       setSubmitting(false);
     }
@@ -210,7 +265,7 @@ function PendingDeductionModal({ deduction, goals, onResolved }) {
       await resolvePendingDeduction(deduction.id, allocations);
       await onResolved();
     } catch (err) {
-      setError(err.response?.data?.allocations?.[0] || err.response?.data?.detail || 'Could not resolve this.');
+      setError(getApiError(err, 'Could not resolve this.'));
     } finally {
       setSubmitting(false);
     }

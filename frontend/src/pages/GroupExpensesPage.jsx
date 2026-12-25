@@ -5,7 +5,8 @@ import {
 } from '../api/endpoints';
 import { formatMoneyPrecise, toApiAmount, expenseCategoryLabel, todayLocalISO } from '../utils/money';
 import { useAuth } from '../context/AuthContext';
-import { Card, Field, Input, Select, Button, Banner, Spinner, EmptyState } from '../components/ui';
+import { Card, Field, Input, Select, Button, Banner, Spinner, EmptyState, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './GroupExpensesPage.css';
 
 const CATEGORIES = ['food', 'travel', 'accommodation', 'shopping', 'entertainment', 'utilities', 'other'];
@@ -30,19 +31,27 @@ export default function GroupExpensesPage() {
   const [participantIds, setParticipantIds] = useState([]);
   const [exactAmounts, setExactAmounts] = useState({});
 
+  const [loadError, setLoadError] = useState('');
+
   const load = async () => {
-    const [detailRes, expensesRes] = await Promise.all([
-      fetchSharedAccountDetail(id), fetchGroupExpenses(id),
-    ]);
-    setAccount(detailRes.data.account);
-    setMembers(detailRes.data.members.map((m) => m.user));
-    setExpenses(expensesRes.data);
-    if (!paidBy) setPaidBy(String(user.id));
-    if (participantIds.length === 0) setParticipantIds(detailRes.data.members.map((m) => String(m.user.id)));
+    setLoadError('');
+    try {
+      const [detailRes, expensesRes] = await Promise.all([
+        fetchSharedAccountDetail(id), fetchGroupExpenses(id),
+      ]);
+      setAccount(detailRes.data.account);
+      setMembers(detailRes.data.members.map((m) => m.user));
+      setExpenses(expensesRes.data.results ?? expensesRes.data);
+      if (!paidBy) setPaidBy(String(user.id));
+      if (participantIds.length === 0) setParticipantIds(detailRes.data.members.map((m) => String(m.user.id)));
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load this group\u2019s expenses.'));
+    }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (!expenses || !account) return <Spinner label="Loading expenses" />;
 
   const toggleParticipant = (uid) => {
@@ -52,6 +61,8 @@ export default function GroupExpensesPage() {
 
   const exactTotal = participantIds.reduce((sum, uid) => sum + (parseFloat(exactAmounts[uid]) || 0), 0);
   const amountNum = parseFloat(amount) || 0;
+  const canSubmit = description.trim() && amountNum > 0 && paidBy && participantIds.length > 0
+    && (splitType !== 'exact' || Math.abs(exactTotal - amountNum) < 0.01);
 
   const resetForm = () => {
     setShowForm(false); setDescription(''); setAmount(''); setCategory('food');
@@ -76,8 +87,9 @@ export default function GroupExpensesPage() {
       await load();
       resetForm();
     } catch (err) {
-      const data = err.response?.data;
-      setError(data?.detail || data?.exact_shares || data?.participants || 'Could not log expense.');
+      // exact_shares comes back as a dict; passing it straight to a Banner used
+      // to hand React an object and blank the page.
+      setError(getApiError(err, 'Could not log expense.'));
     } finally { setSubmitting(false); }
   };
 
@@ -87,7 +99,7 @@ export default function GroupExpensesPage() {
       await deleteGroupExpense(id, expenseId);
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not delete expense.');
+      setError(getApiError(err, 'Could not delete expense.'));
     }
   };
 
@@ -174,8 +186,12 @@ export default function GroupExpensesPage() {
               </div>
             )}
 
+            {participantIds.length === 0 && (
+              <p className="ui-field__error" role="alert">Pick at least one person to split this between.</p>
+            )}
+
             <div className="group-expenses__form-actions">
-              <Button type="submit" disabled={submitting}>{submitting ? 'Logging…' : 'Log expense'}</Button>
+              <Button type="submit" disabled={submitting || !canSubmit}>{submitting ? 'Logging…' : 'Log expense'}</Button>
               <Button type="button" variant="secondary" onClick={resetForm}>Cancel</Button>
             </div>
           </form>

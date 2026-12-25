@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { fetchAccounts, createTransaction, createTransfer, emergencyUnblock } from '../api/endpoints';
 import { toApiAmount, formatMoney, accountCategoryLabel } from '../utils/money';
 import { newClientRequestId } from '../utils/idempotency';
-import { Card, Field, Input, Select, Button, Banner } from '../components/ui';
+import { Card, Field, Input, Select, Button, Banner, Spinner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AddTransactionPage.css';
 
 const TYPES = [
@@ -22,12 +23,15 @@ const DEBIT_TYPES = ['expense', 'lend'];
 export default function AddTransactionPage() {
   const navigate = useNavigate();
   const [accounts, setAccounts] = useState([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [type, setType] = useState('expense');
   const [accountId, setAccountId] = useState('');
   const [toAccountId, setToAccountId] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('food');
   const [note, setNote] = useState('');
+  const [counterparty, setCounterparty] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [requestId, setRequestId] = useState(newClientRequestId());
@@ -45,12 +49,21 @@ export default function AddTransactionPage() {
       return spendable;
     });
 
-  useEffect(() => {
-    reload().then((spendable) => {
-      if (spendable.length > 0) setAccountId(String(spendable[0].id));
-      if (spendable.length > 1) setToAccountId(String(spendable[1].id));
-    });
-  }, []);
+  // Kept separate from `reload` so a post-action refresh doesn't flash the
+  // whole page back to a spinner.
+  const loadInitial = () => {
+    setLoadingAccounts(true);
+    setLoadError('');
+    reload()
+      .then((spendable) => {
+        if (spendable.length > 0) setAccountId(String(spendable[0].id));
+        if (spendable.length > 1) setToAccountId(String(spendable[1].id));
+      })
+      .catch((err) => setLoadError(getApiError(err, 'Could not load your accounts.')))
+      .finally(() => setLoadingAccounts(false));
+  };
+
+  useEffect(() => { loadInitial(); }, []);
 
   const selectedAccount = useMemo(
     () => accounts.find((a) => String(a.id) === String(accountId)) || null,
@@ -61,11 +74,17 @@ export default function AddTransactionPage() {
     [accounts, toAccountId]
   );
 
+  // Lend/borrow are the only types with a person on the other side of them.
+  const isLoanType = type === 'lend' || type === 'borrow';
+
   const attemptSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setShortfall(null);
     if (!accountId) return setError('Choose an account.');
+    if (isLoanType && !counterparty.trim()) {
+      return setError(type === 'lend' ? 'Who did you lend this to?' : 'Who did you borrow this from?');
+    }
     if (type === 'transfer' && accountId === toAccountId) {
       return setError('Choose two different accounts for a transfer.');
     }
@@ -100,14 +119,14 @@ export default function AddTransactionPage() {
           amount: toApiAmount(amount),
           category: type === 'expense' || type === 'income' ? category : undefined,
           note,
+          // Only meaningful for lend/borrow — the server ignores it otherwise.
+          counterparty: isLoanType ? counterparty.trim() : undefined,
           client_request_id: requestId,
         });
       }
       navigate('/home');
     } catch (err) {
-      const data = err.response?.data;
-      const firstError = data && typeof data === 'object' ? Object.values(data)[0] : null;
-      setError((Array.isArray(firstError) ? firstError[0] : firstError) || 'Could not save transaction.');
+      setError(getApiError(err, 'Could not save transaction.'));
     } finally {
       setSubmitting(false);
     }
@@ -124,10 +143,16 @@ export default function AddTransactionPage() {
       setRequestId(newClientRequestId());
       await doSubmit();
     } catch (err) {
-      setError(err.response?.data?.amount?.[0] || err.response?.data?.detail || 'Could not unblock funds.');
+      setError(getApiError(err, 'Could not unblock funds.'));
       setSubmitting(false);
     }
   };
+
+  // Order matters: without the loading check the empty-state card flashed on
+  // every visit before the accounts request came back, and stuck there for good
+  // if that request failed.
+  if (loadingAccounts) return <Spinner label="Loading your accounts" />;
+  if (loadError) return <ErrorState message={loadError} onRetry={loadInitial} />;
 
   if (accounts.length === 0) {
     return (
@@ -148,7 +173,12 @@ export default function AddTransactionPage() {
             key={t.value}
             type="button"
             className={`type-chip type-chip--${t.tone}${type === t.value ? ' active' : ''}`}
-            onClick={() => { setType(t.value); setShortfall(null); setError(''); }}
+            onClick={() => {
+              setType(t.value);
+              setShortfall(null);
+              setError('');
+              if (t.value !== 'lend' && t.value !== 'borrow') setCounterparty('');
+            }}
           >
             {t.label}
           </button>
@@ -221,6 +251,20 @@ export default function AddTransactionPage() {
               <Select id="category" value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
               </Select>
+            </Field>
+          )}
+
+          {isLoanType && (
+            <Field
+              label={type === 'lend' ? 'Lent to' : 'Borrowed from'}
+              htmlFor="counterparty"
+              hint="A name, so you can tell later who this was with."
+            >
+              <Input
+                id="counterparty" required maxLength={100}
+                placeholder={type === 'lend' ? 'e.g. Rahul' : 'e.g. Mum'}
+                value={counterparty} onChange={(e) => setCounterparty(e.target.value)}
+              />
             </Field>
           )}
 

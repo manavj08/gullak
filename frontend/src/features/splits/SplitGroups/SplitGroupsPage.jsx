@@ -2,19 +2,25 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchSplitGroups } from '../../../api/endpoints';
 import { formatMoneyPrecise } from '../../../utils/money';
-import { Card, Button, Banner, EmptyState, Spinner } from '../../../components/ui';
+import { Card, Button, Banner, EmptyState, Spinner, ErrorState } from '../../../components/ui';
+import { getApiError } from '../../../utils/apiError';
 import './SplitGroupsPage.css';
 
 export default function SplitGroupsPage() {
   const [groups, setGroups] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setError('');
+    setGroups(null);
     fetchSplitGroups()
-      .then(({ data }) => setGroups(data))
-      .catch(() => { setError('Could not load your split groups.'); setGroups([]); });
-  }, []);
+      .then(({ data }) => setGroups(data.results ?? data))
+      .catch((err) => setError(getApiError(err, 'Could not load your split groups.')));
+  };
 
+  useEffect(() => { load(); }, []);
+
+  if (error && groups === null) return <ErrorState message={error} onRetry={load} />;
   if (groups === null) return <Spinner label="Loading split groups" />;
 
   return (

@@ -6,7 +6,8 @@ import {
 } from '../../../api/endpoints';
 import { formatMoneyPrecise } from '../../../utils/money';
 import { useAuth } from '../../../context/AuthContext';
-import { Card, Button, Banner, Spinner, EmptyState } from '../../../components/ui';
+import { Card, Button, Banner, Spinner, EmptyState, ErrorState } from '../../../components/ui';
+import { getApiError } from '../../../utils/apiError';
 import { buildPairwiseCalculation, buildOverallNet } from '../shared/splitMath';
 import QrCode from '../shared/QrCode';
 import './SettlementPage.css';
@@ -21,17 +22,25 @@ export default function SettlementPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [loadError, setLoadError] = useState('');
+
   const load = async () => {
-    const [groupRes, expensesRes, settlementsRes] = await Promise.all([
-      fetchSplitGroupDetail(id), fetchSplitExpenses(id), fetchSplitSettlements(id),
-    ]);
-    setGroup(groupRes.data);
-    setExpenses(expensesRes.data);
-    setSettlements(settlementsRes.data);
+    setLoadError('');
+    try {
+      const [groupRes, expensesRes, settlementsRes] = await Promise.all([
+        fetchSplitGroupDetail(id), fetchSplitExpenses(id), fetchSplitSettlements(id),
+      ]);
+      setGroup(groupRes.data);
+      setExpenses(expensesRes.data.results ?? expensesRes.data);
+      setSettlements(settlementsRes.data.results ?? settlementsRes.data);
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load settlements.'));
+    }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (!group || !expenses || !settlements) return <Spinner label="Loading settlement" />;
 
   const pending = settlements.filter((s) => s.status === 'pending');
@@ -44,7 +53,7 @@ export default function SettlementPage() {
       await load();
       setMessage('Settlements recalculated from current expenses.');
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not recalculate settlements.');
+      setError(getApiError(err, 'Could not recalculate settlements.'));
     } finally { setBusy(false); }
   };
 
@@ -54,7 +63,7 @@ export default function SettlementPage() {
       await markSplitSettlementPaid(id, settlementId);
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Only the person owed money can confirm payment.');
+      setError(getApiError(err, 'Only the person owed money can confirm payment.'));
     } finally { setBusy(false); }
   };
 
@@ -129,7 +138,12 @@ function SettlementCard({ settlement, groupId, group, expenses, currentUserId, b
 
   const handlePayViaUpi = async () => {
     const info = await ensurePaymentInfo();
-    if (info?.upi_link) window.location.href = info.upi_link;
+    if (info?.upi_link) {
+      window.location.href = info.upi_link;
+      return;
+    }
+    // Without this the button looked broken whenever the payee had no UPI ID.
+    setPayError(`${settlement.payee.username} hasn't added a UPI ID yet, so there's no payment link to open.`);
   };
 
   const handleToggleQr = async () => {

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { fetchSharedGoalDetail } from '../api/endpoints';
 import { formatMoney } from '../utils/money';
-import { Card, Spinner, Banner } from '../components/ui';
+import { Card, Spinner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './SharedGoalDetailPage.css';
 
 export default function SharedGoalDetailPage() {
@@ -10,13 +11,17 @@ export default function SharedGoalDetailPage() {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setError('');
+    setDetail(null);
     fetchSharedGoalDetail(id)
       .then(({ data }) => setDetail(data))
-      .catch((err) => setError(err.response?.data?.detail || 'Could not load this goal.'));
-  }, [id]);
+      .catch((err) => setError(getApiError(err, 'Could not load this goal.')));
+  };
 
-  if (error) return <Banner tone="warn">{error}</Banner>;
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
+
+  if (error) return <ErrorState message={error} onRetry={load} />;
   if (!detail) return <Spinner label="Loading goal" />;
 
   const { goal, progress, member_count, shared_account_id } = detail;

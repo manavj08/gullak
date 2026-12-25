@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { saveSplitUpiId } from '../../../api/endpoints';
 import { Card, Field, Input, Button, Banner } from '../../../components/ui';
+import { getApiError } from '../../../utils/apiError';
 import './SplitSettingsPage.css';
 
 export default function SplitSettingsPage() {
@@ -19,7 +20,7 @@ export default function SplitSettingsPage() {
       await refreshUser();
       setSaved(true);
     } catch (err) {
-      setError(err.response?.data?.upi_id || 'Could not save your UPI ID.');
+      setError(getApiError(err, 'Could not save your UPI ID.'));
     } finally {
       setSubmitting(false);
     }
@@ -34,7 +35,8 @@ export default function SplitSettingsPage() {
         <form onSubmit={handleSubmit}>
           <Field label="UPI ID" htmlFor="split_upi_id" hint="e.g. yourname@okhdfcbank">
             <Input
-              id="split_upi_id" value={upiId} onChange={(e) => setUpiId(e.target.value)}
+              id="split_upi_id" value={upiId}
+              onChange={(e) => { setUpiId(e.target.value); setSaved(false); }}
               placeholder="manav@upi" required
             />
           </Field>

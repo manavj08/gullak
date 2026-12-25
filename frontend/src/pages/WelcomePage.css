@@ -1,0 +1,145 @@
+.welcome {
+  max-width: 560px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+
+.welcome__head {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.welcome__head h1 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  margin: 4px 0 0;
+  color: var(--color-ink);
+}
+
+.welcome__sub {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  max-width: 42ch;
+}
+
+.welcome__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.welcome__progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.welcome__progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-block);
+  transition: width 0.35s ease;
+}
+
+.welcome__progress-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.welcome__steps {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.welcome-step {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.welcome-step--done {
+  background: var(--color-surface-alt);
+  border-color: rgba(31, 138, 95, 0.3);
+}
+
+.welcome-step__marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-block-bg);
+  color: var(--color-block);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.welcome-step--done .welcome-step__marker {
+  background: #1F8A5F;
+  color: #fff;
+}
+
+.welcome-step__body { flex: 1; min-width: 0; }
+
+.welcome-step__body h2 {
+  margin: 2px 0 4px;
+  font-size: 0.98rem;
+  font-family: var(--font-display);
+  color: var(--color-ink);
+}
+
+.welcome-step__body p {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+
+.welcome-step__done-tag {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #1F8A5F;
+}
+
+.welcome__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.welcome__actions > a,
+.welcome__actions > button:first-child { width: 100%; }
+
+.welcome__skip {
+  background: none;
+  border: none;
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.welcome__skip:hover { color: var(--color-ink); }

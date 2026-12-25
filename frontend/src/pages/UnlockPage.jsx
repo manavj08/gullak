@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { verifyMpin } from '../api/endpoints';
 import GullakMark from '../components/GullakMark';
 import { Banner, Button } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AuthPages.css';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'];
@@ -28,8 +29,13 @@ export default function UnlockPage() {
       await verifyMpin(value);
       unlock();
       navigate('/home');
-    } catch {
-      setError('Incorrect MPIN. Try again.');
+    } catch (err) {
+      // A server/network failure used to be reported as a wrong MPIN, sending
+      // the user round in circles retyping a PIN that was never the problem.
+      const status = err.response?.status;
+      setError(status === 400 || status === 401
+        ? 'Incorrect MPIN. Try again.'
+        : getApiError(err, 'Could not check your MPIN. Try again.'));
       setPin('');
     } finally {
       setChecking(false);

@@ -1,0 +1,66 @@
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 0;
+  min-height: 160px;
+}
+
+.loading--compact {
+  padding: 20px 0;
+  min-height: 110px;
+}
+
+/* The animation is rendered on black, so it sits in its own dark tile rather
+   than as a black square floating on the app's cream background. */
+.loading__tile {
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #0d0b0a;
+  box-shadow: 0 6px 18px rgba(30, 42, 40, 0.14);
+}
+
+.loading--compact .loading__tile {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.loading__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.loading__label {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+/* Fallback for when the video can't play at all. */
+.loading__ring {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-block);
+  border-radius: 50%;
+  animation: loading-spin 0.7s linear infinite;
+}
+
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+
+/* Looping video is motion. Honour the preference and use the static poster
+   with the plain ring instead. */
+@media (prefers-reduced-motion: reduce) {
+  .loading__video { display: none; }
+  .loading__tile {
+    background: #0d0b0a url('/gullak-intro-poster.jpg') center / cover no-repeat;
+  }
+}

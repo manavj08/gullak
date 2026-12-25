@@ -3,7 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { fetchSharedAccountDetail, fetchSettlements, generateSettlements, markSettlementPaid } from '../api/endpoints';
 import { formatMoneyPrecise } from '../utils/money';
 import { useAuth } from '../context/AuthContext';
-import { Card, Button, Banner, Spinner, EmptyState } from '../components/ui';
+import { Card, Button, Banner, Spinner, EmptyState, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './SettlementsPage.css';
 
 export default function SettlementsPage() {
@@ -15,16 +16,24 @@ export default function SettlementsPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [loadError, setLoadError] = useState('');
+
   const load = async () => {
-    const [detailRes, settlementsRes] = await Promise.all([
-      fetchSharedAccountDetail(id), fetchSettlements(id),
-    ]);
-    setAccount(detailRes.data.account);
-    setSettlements(settlementsRes.data);
+    setLoadError('');
+    try {
+      const [detailRes, settlementsRes] = await Promise.all([
+        fetchSharedAccountDetail(id), fetchSettlements(id),
+      ]);
+      setAccount(detailRes.data.account);
+      setSettlements(settlementsRes.data.results ?? settlementsRes.data);
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load settlements.'));
+    }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (!settlements || !account) return <Spinner label="Loading settlements" />;
 
   const pending = settlements.filter((s) => s.status === 'pending');
@@ -37,7 +46,7 @@ export default function SettlementsPage() {
       await load();
       setMessage('Settlements recalculated from current expenses.');
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not generate settlements.');
+      setError(getApiError(err, 'Could not generate settlements.'));
     } finally { setBusy(false); }
   };
 
@@ -47,7 +56,7 @@ export default function SettlementsPage() {
       await markSettlementPaid(id, settlementId);
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Only the person owed money can confirm payment.');
+      setError(getApiError(err, 'Only the person owed money can confirm payment.'));
     } finally { setBusy(false); }
   };
 

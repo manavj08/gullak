@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import GullakMark from '../components/GullakMark';
 import { Button, Field, Input, Banner } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AuthPages.css';
 
 export default function RegisterPage() {
@@ -20,9 +21,7 @@ export default function RegisterPage() {
       await register(form);
       navigate('/mpin-setup');
     } catch (err) {
-      const data = err.response?.data;
-      const firstError = data && typeof data === 'object' ? Object.values(data)[0] : null;
-      setError((Array.isArray(firstError) ? firstError[0] : firstError) || 'Could not create your account.');
+      setError(getApiError(err, 'Could not create your account.'));
     } finally {
       setSubmitting(false);
     }

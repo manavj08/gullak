@@ -37,3 +37,37 @@
   border-top: 1px solid var(--color-border);
   padding-top: 8px;
 }
+
+.spend-category-chart__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spend-category-chart__range {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.spend-category-chart__range-btn {
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.spend-category-chart__range-btn:hover {
+  background: var(--color-surface-alt);
+}
+
+.spend-category-chart__range-btn.active {
+  background: var(--color-block-bg);
+  border-color: var(--color-block);
+  color: var(--color-block);
+}

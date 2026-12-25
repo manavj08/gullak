@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import IntroGate from './components/IntroGate';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 
@@ -11,6 +12,7 @@ import UnlockPage from './pages/UnlockPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import HomePage from './pages/HomePage';
+import WelcomePage from './pages/WelcomePage';
 import AccountsPage from './pages/AccountsPage';
 import AddAccountPage from './pages/AddAccountPage';
 import AccountDetailPage from './pages/AccountDetailPage';
@@ -38,6 +40,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        {/* Inside AuthProvider: the intro waits for the session check so it can
+            send the user to the right page when it finishes. */}
+        <IntroGate />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -49,6 +54,7 @@ export default function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
+              <Route path="/welcome" element={<WelcomePage />} />
               <Route path="/home" element={<HomePage />} />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/accounts/new" element={<AddAccountPage />} />

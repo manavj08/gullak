@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { createSplitGroup, lookupSplitUser } from '../../../api/endpoints';
 import { Card, Field, Input, Button, Banner, Radio } from '../../../components/ui';
+import { getApiError } from '../../../utils/apiError';
 import './CreateGroupPage.css';
 
 export default function CreateGroupPage() {
@@ -33,8 +34,8 @@ export default function CreateGroupPage() {
         setMembers((prev) => [...prev, { id: data.id, username: data.username, included: true }]);
         setMemberInput('');
       }
-    } catch {
-      setMemberError('Could not look up that username. Try again.');
+    } catch (err) {
+      setMemberError(getApiError(err, 'Could not look up that username. Try again.'));
     } finally {
       setLookingUp(false);
     }
@@ -56,8 +57,7 @@ export default function CreateGroupPage() {
       const { data } = await createSplitGroup({ name, settlement_mode: settlementMode, member_ids });
       navigate(`/splits/${data.id}`);
     } catch (err) {
-      const d = err.response?.data;
-      setError(d?.name?.[0] || d?.detail || 'Could not create the group.');
+      setError(getApiError(err, 'Could not create the group.'));
     } finally {
       setSubmitting(false);
     }

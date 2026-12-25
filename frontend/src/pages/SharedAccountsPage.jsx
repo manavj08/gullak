@@ -2,16 +2,25 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchSharedAccounts } from '../api/endpoints';
 import { formatMoney } from '../utils/money';
-import { Card, Button, EmptyState, Spinner } from '../components/ui';
+import { Card, Button, EmptyState, Spinner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './SharedAccountsPage.css';
 
 export default function SharedAccountsPage() {
   const [accounts, setAccounts] = useState(null);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchSharedAccounts().then(({ data }) => setAccounts(data.results ?? data));
-  }, []);
+  const load = () => {
+    setError('');
+    setAccounts(null);
+    fetchSharedAccounts()
+      .then(({ data }) => setAccounts(data.results ?? data))
+      .catch((err) => setError(getApiError(err, 'Could not load your shared accounts.')));
+  };
 
+  useEffect(() => { load(); }, []);
+
+  if (error) return <ErrorState message={error} onRetry={load} />;
   if (accounts === null) return <Spinner label="Loading shared accounts" />;
 
   return (

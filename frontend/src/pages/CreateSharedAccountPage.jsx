@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createSharedPair, createSharedGroup, sendGroupInvite } from '../api/endpoints';
 import { Card, Field, Input, Button, Banner } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './CreateSharedAccountPage.css';
 
 export default function CreateSharedAccountPage() {
@@ -34,7 +35,7 @@ export default function CreateSharedAccountPage() {
       }
       setCreatedAccount(account);
     } catch (err) {
-      setError(err.response?.data?.name?.[0] || err.response?.data?.detail || 'Could not create the account.');
+      setError(getApiError(err, 'Could not create the account.'));
     } finally {
       setSubmitting(false);
     }
@@ -50,7 +51,7 @@ export default function CreateSharedAccountPage() {
       setInviteMessage(`Invite sent to ${inviteUsername.trim()}.`);
       setInviteUsername('');
     } catch (err) {
-      setError(err.response?.data?.invited_username || 'Could not send invite.');
+      setError(getApiError(err, 'Could not send invite.'));
     } finally {
       setSubmitting(false);
     }
@@ -63,7 +64,7 @@ export default function CreateSharedAccountPage() {
         <div className="kind-grid">
           <Card className="kind-card" onClick={() => setKind('pair')}>
             <h3>Relationship</h3>
-            <p>Just the two of you \u2014 no admin, equal partners.</p>
+            <p>Just the two of you — no admin, equal partners.</p>
           </Card>
           <Card className="kind-card" onClick={() => setKind('group')}>
             <h3>Family &amp; Friends group</h3>
@@ -145,7 +146,14 @@ export default function CreateSharedAccountPage() {
           )}
 
           {error && <Banner tone="warn">{error}</Banner>}
-          <Button type="submit" disabled={submitting}>{submitting ? 'Creating…' : 'Create account'}</Button>
+          <div className="create-shared__actions">
+            <Button type="submit" disabled={submitting || !form.name.trim()}>
+              {submitting ? 'Creating…' : 'Create account'}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => { setKind(null); setError(''); }} disabled={submitting}>
+              Back
+            </Button>
+          </div>
         </form>
       </Card>
     </div>

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   fetchSplitGroupDetail, fetchSplitExpenses, updateSplitGroupSettlementMode,
-  addSplitGroupMember, removeSplitGroupMember, lookupSplitUser,
+  addSplitGroupMember, removeSplitGroupMember, lookupSplitUser, deleteSplitExpense,
 } from '../../../api/endpoints';
 import { formatMoneyPrecise } from '../../../utils/money';
 import { useAuth } from '../../../context/AuthContext';
-import { Button, Banner, Spinner, EmptyState, Radio } from '../../../components/ui';
+import { Button, Banner, Spinner, EmptyState, Radio, ErrorState } from '../../../components/ui';
+import { getApiError } from '../../../utils/apiError';
 import './GroupDetailPage.css';
 
 export default function GroupDetailPage() {
@@ -21,14 +22,22 @@ export default function GroupDetailPage() {
   const [memberInput, setMemberInput] = useState('');
   const [memberError, setMemberError] = useState('');
 
+  const [loadError, setLoadError] = useState('');
+
   const load = async () => {
-    const [groupRes, expensesRes] = await Promise.all([fetchSplitGroupDetail(id), fetchSplitExpenses(id)]);
-    setGroup(groupRes.data);
-    setExpenses(expensesRes.data);
+    setLoadError('');
+    try {
+      const [groupRes, expensesRes] = await Promise.all([fetchSplitGroupDetail(id), fetchSplitExpenses(id)]);
+      setGroup(groupRes.data);
+      setExpenses(expensesRes.data.results ?? expensesRes.data);
+    } catch (err) {
+      setLoadError(getApiError(err, 'Could not load this group.'));
+    }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (!group || !expenses) return <Spinner label="Loading group" />;
 
   const isCreator = group.created_by === user.id;
@@ -48,7 +57,7 @@ export default function GroupDetailPage() {
       setMemberInput(''); setShowAddMember(false);
       await load();
     } catch (err) {
-      setMemberError(err.response?.data?.detail || err.response?.data?.user_id || 'Could not add member.');
+      setMemberError(getApiError(err, 'Could not add member.'));
     } finally {
       setBusy(false);
     }
@@ -62,7 +71,22 @@ export default function GroupDetailPage() {
       if (isSelf) { navigate('/splits'); return; }
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not remove member.');
+      setError(getApiError(err, 'Could not remove member.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A mistyped expense could be added but never removed — the delete endpoint
+  // existed and nothing on this screen called it.
+  const handleDeleteExpense = async (expenseId) => {
+    if (!window.confirm('Delete this expense? Settlements will need recalculating.')) return;
+    setError(''); setBusy(true);
+    try {
+      await deleteSplitExpense(id, expenseId);
+      await load();
+    } catch (err) {
+      setError(getApiError(err, 'Could not delete that expense.'));
     } finally {
       setBusy(false);
     }
@@ -75,7 +99,7 @@ export default function GroupDetailPage() {
       await updateSplitGroupSettlementMode(id, mode);
       await load();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not update settlement mode.');
+      setError(getApiError(err, 'Could not update settlement mode.'));
     } finally {
       setBusy(false);
     }
@@ -137,12 +161,30 @@ export default function GroupDetailPage() {
           <EmptyState title="No expenses yet" message="Add the group's first shared expense." />
         ) : (
           <div className="group-detail__expenses">
-            {expenses.map((exp) => (
-              <div key={exp.id} className="group-detail__expense-row">
-                <span className="group-detail__expense-desc">{exp.description}</span>
-                <span className="group-detail__expense-amount">{formatMoneyPrecise(exp.amount)}</span>
-              </div>
-            ))}
+            {expenses.map((exp) => {
+              const canDelete = exp.paid_by?.id === user.id || isCreator;
+              return (
+                <div key={exp.id} className="group-detail__expense-row">
+                  <div className="group-detail__expense-main">
+                    <span className="group-detail__expense-desc">{exp.description}</span>
+                    <span className="group-detail__expense-meta">
+                      {exp.expense_date}{exp.paid_by ? ` · paid by ${exp.paid_by.username}` : ''}
+                    </span>
+                  </div>
+                  <div className="group-detail__expense-right">
+                    <span className="group-detail__expense-amount">{formatMoneyPrecise(exp.amount)}</span>
+                    {canDelete && (
+                      <button
+                        type="button" className="group-detail__expense-delete" disabled={busy}
+                        onClick={() => handleDeleteExpense(exp.id)} aria-label={`Delete ${exp.description}`}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
         <Link to={`/splits/${id}/expenses/new`}>

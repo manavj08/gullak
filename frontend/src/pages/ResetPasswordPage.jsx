@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { confirmPasswordReset } from '../api/endpoints';
 import GullakMark from '../components/GullakMark';
 import { Banner, Button, Field, Input } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AuthPages.css';
 
 export default function ResetPasswordPage() {
@@ -23,9 +24,7 @@ export default function ResetPasswordPage() {
       await confirmPasswordReset({ uid, token, new_password: newPassword });
       setDone(true);
     } catch (err) {
-      const data = err.response?.data;
-      const firstError = data && typeof data === 'object' ? Object.values(data)[0] : null;
-      setError((Array.isArray(firstError) ? firstError[0] : firstError) || 'Could not reset password.');
+      setError(getApiError(err, 'Could not reset password.'));
     } finally {
       setSubmitting(false);
     }

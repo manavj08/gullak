@@ -4,7 +4,8 @@ import {
   fetchSplitSuggestion, applySplitSuggestion, fetchMySharedAccountsForSplit, fetchGullakSummary,
 } from '../api/endpoints';
 import { formatMoney, toApiAmount } from '../utils/money';
-import { Card, Field, Input, Button, Banner, EmptyState, Spinner } from '../components/ui';
+import { Card, Field, Input, Button, Banner, EmptyState, Spinner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './SplitSuggestionPage.css';
 
 export default function SplitSuggestionPage() {
@@ -19,10 +20,28 @@ export default function SplitSuggestionPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchGullakSummary().then(({ data }) => setUnallocated(Number(data.unallocated)));
-    fetchMySharedAccountsForSplit().then(({ data }) => setSharedAccounts(data));
-  }, []);
+  const [loadError, setLoadError] = useState('');
+
+  const load = () => {
+    setLoadError('');
+    Promise.all([fetchGullakSummary(), fetchMySharedAccountsForSplit()])
+      .then(([summaryRes, sharedRes]) => {
+        setUnallocated(Number(summaryRes.data.unallocated));
+        setSharedAccounts(sharedRes.data.results ?? sharedRes.data);
+      })
+      .catch((err) => setLoadError(getApiError(err, 'Could not load your Gullak.')));
+  };
+
+  useEffect(() => { load(); }, []);
+
+  // Lets the user change the amount after they've already seen a suggestion,
+  // instead of being stuck on the results with no way back.
+  const startOver = () => {
+    setSuggestion(null);
+    setOverrides({});
+    setAskedAboutShared(false);
+    setError('');
+  };
 
   const amountExceedsUnallocated = unallocated !== null && Number(newAmount) > unallocated;
 
@@ -35,7 +54,7 @@ export default function SplitSuggestionPage() {
       data.forEach((s) => { initial[`${s.goal_id}:${s.funding_source}`] = s.suggested_amount; });
       setOverrides(initial);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not compute a suggestion.');
+      setError(getApiError(err, 'Could not compute a suggestion.'));
     } finally { setSubmitting(false); }
   };
 
@@ -62,7 +81,14 @@ export default function SplitSuggestionPage() {
     await runSuggestion(selectedSharedIds);
   };
 
+  const overrideTotal = Object.values(overrides).reduce((sum, v) => sum + (parseFloat(v) || 0), 0);
+  const overrideExceedsUnallocated = unallocated !== null && overrideTotal > unallocated + 0.001;
+
   const handleApply = async () => {
+    if (overrideExceedsUnallocated) {
+      setError(`Your adjusted split adds up to more than your unallocated Gullak (${formatMoney(unallocated)}).`);
+      return;
+    }
     setError(''); setSubmitting(true);
     try {
       const allocations = Object.entries(overrides)
@@ -71,10 +97,11 @@ export default function SplitSuggestionPage() {
       await applySplitSuggestion(allocations);
       navigate('/goals');
     } catch (err) {
-      setError(err.response?.data?.detail || 'Could not apply the split.');
+      setError(getApiError(err, 'Could not apply the split.'));
     } finally { setSubmitting(false); }
   };
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (unallocated === null) return <Spinner label="Loading" />;
 
   return (
@@ -127,6 +154,9 @@ export default function SplitSuggestionPage() {
             <Button onClick={confirmSharedChoice} disabled={submitting}>
               {submitting ? 'Calculating…' : selectedSharedIds.length > 0 ? 'Continue with selected' : 'Skip — personal only'}
             </Button>
+            <Button variant="secondary" onClick={() => { setAskedAboutShared(false); setError(''); }} disabled={submitting}>
+              Back
+            </Button>
           </div>
         </Card>
       )}
@@ -161,7 +191,22 @@ export default function SplitSuggestionPage() {
               </Card>
             );
           })}
-          <Button onClick={handleApply} disabled={submitting}>{submitting ? 'Applying…' : 'Apply split'}</Button>
+          <p className={`split-total${overrideExceedsUnallocated ? ' split-total--over' : ''}`}>
+            Total to allocate: <strong>{formatMoney(overrideTotal)}</strong> of {formatMoney(unallocated)} unallocated
+          </p>
+          {error && <Banner tone="warn">{error}</Banner>}
+          <div className="split-results__actions">
+            <Button onClick={handleApply} disabled={submitting || overrideExceedsUnallocated || overrideTotal <= 0}>
+              {submitting ? 'Applying…' : 'Apply split'}
+            </Button>
+            <Button variant="secondary" onClick={startOver} disabled={submitting}>Start over</Button>
+          </div>
+        </div>
+      )}
+
+      {suggestion !== null && suggestion.length === 0 && (
+        <div className="split-results__actions">
+          <Button variant="secondary" onClick={startOver}>Start over</Button>
         </div>
       )}
     </div>

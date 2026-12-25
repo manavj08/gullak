@@ -3,19 +3,26 @@ import { Link } from 'react-router-dom';
 import { requestPasswordReset } from '../api/endpoints';
 import GullakMark from '../components/GullakMark';
 import { Banner, Button, Field, Input } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AuthPages.css';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     setSubmitting(true);
     try {
       await requestPasswordReset(email);
       setSent(true);
+    } catch (err) {
+      // Previously this had no catch at all: if the mail backend or server was
+      // down the click did nothing visible and threw into the console.
+      setError(getApiError(err, 'Could not send the reset link. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -34,6 +41,7 @@ export default function ForgotPasswordPage() {
           </Banner>
         ) : (
           <form onSubmit={handleSubmit}>
+            {error && <Banner tone="warn">{error}</Banner>}
             <Field label="Email" htmlFor="email">
               <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>

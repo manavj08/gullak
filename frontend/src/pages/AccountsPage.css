@@ -31,32 +31,6 @@
   font-weight: 700;
 }
 
-.view-toggle {
-  display: inline-flex;
-  gap: 4px;
-  background: var(--color-surface-alt);
-  padding: 4px;
-  border-radius: var(--radius-sm);
-  margin-bottom: 18px;
-}
-.view-toggle__btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: none;
-  background: transparent;
-  padding: 7px 12px;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--color-ink-muted);
-}
-.view-toggle__btn.active {
-  background: var(--color-surface);
-  color: var(--color-block);
-  box-shadow: 0 1px 3px rgba(30, 42, 40, 0.1);
-}
-
 .accounts-group { margin-bottom: 24px; }
 .accounts-group h2 {
   font-size: 0.78rem;
@@ -107,27 +81,79 @@
 }
 
 /* Horizontal scroll layout */
-.accounts-scroll {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-}
-.accounts-scroll .account-tile-link {
-  flex: 0 0 auto;
-  width: 160px;
-  scroll-snap-align: start;
-}
-.accounts-scroll::-webkit-scrollbar { height: 6px; }
-.accounts-scroll::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 999px;
-}
-
 .figure { margin: 0; font-weight: 700; font-family: var(--font-display); font-size: 1rem; }
 .figure--unblock { color: var(--color-unblock); }
 .figure--block { color: var(--color-block); }
 .figure--warn { color: var(--color-warn); }
-.figure-label { margin: 2px 0 0; font-size: 0.74rem; color: var(--color-block); }
+
+/* Total on top, then the available / saved breakdown beneath it. */
+.figure--total { color: var(--color-ink); font-size: 1.1rem; }
+
+.figure-split {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+
+.figure-split__row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.figure-split__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.figure-split__dot--available { background: var(--color-unblock); }
+.figure-split__dot--saved { background: var(--color-block); }
+
+.figure-split__label {
+  color: var(--color-ink-muted);
+  flex: 1;
+  min-width: 0;
+}
+
+.figure-split__value {
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Net worth summary, above the account list. */
+.net-worth-card {
+  background: var(--color-block);
+  border: none;
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.net-worth-card__label {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.net-worth-card__amount {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.net-worth-card__sub {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.8);
+}

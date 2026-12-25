@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { updateMe, changePassword, setMpin } from '../api/endpoints';
 import { Card, Field, Input, Button, Banner } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import GullakMark from '../components/GullakMark';
 import './ProfilePage.css';
 
@@ -26,7 +27,7 @@ export default function ProfilePage() {
 
       <Button
         variant="secondary" size="lg"
-        onClick={async () => { await logout(); navigate('/login'); }}
+        onClick={async () => { try { await logout(); } finally { navigate('/login'); } }}
         style={{ marginTop: 8 }}
       >
         Log out
@@ -50,7 +51,7 @@ function ProfileForm({ user, onSaved }) {
       await onSaved();
       setSaved(true);
     } catch (err) {
-      setError(err.response?.data?.phone?.[0] || err.response?.data?.upi_id?.[0] || 'Could not update profile.');
+      setError(getApiError(err, 'Could not update profile.'));
     } finally {
       setSubmitting(false);
     }
@@ -63,10 +64,11 @@ function ProfileForm({ user, onSaved }) {
       {saved && <Banner tone="success">Profile updated.</Banner>}
       <form onSubmit={handleSubmit}>
         <Field label="Phone" htmlFor="phone">
-          <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <Input id="phone" value={phone} onChange={(e) => { setPhone(e.target.value); setSaved(false); }} />
         </Field>
         <Field label="UPI ID" htmlFor="upi_id" hint="Used to build your Pay via UPI link in group settlements, e.g. yourname@okhdfcbank.">
-          <Input id="upi_id" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@bank" />
+          <Input id="upi_id" value={upiId}
+            onChange={(e) => { setUpiId(e.target.value); setSaved(false); }} placeholder="yourname@bank" />
         </Field>
         <Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : 'Save changes'}</Button>
       </form>
@@ -89,9 +91,7 @@ function PasswordForm() {
       setOldPassword(''); setNewPassword('');
       setSaved(true);
     } catch (err) {
-      const data = err.response?.data;
-      const firstError = data && typeof data === 'object' ? Object.values(data)[0] : null;
-      setError((Array.isArray(firstError) ? firstError[0] : firstError) || 'Could not change password.');
+      setError(getApiError(err, 'Could not change password.'));
     } finally {
       setSubmitting(false);
     }
@@ -132,7 +132,7 @@ function MpinForm({ user, onSaved }) {
       setMpinValue('');
       setSaved(true);
     } catch (err) {
-      setError(err.response?.data?.mpin?.[0] || 'Could not update MPIN.');
+      setError(getApiError(err, 'Could not update MPIN.'));
     } finally {
       setSubmitting(false);
     }

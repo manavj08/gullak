@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { setMpin } from '../api/endpoints';
 import GullakMark from '../components/GullakMark';
 import { Banner, Button } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AuthPages.css';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'];
@@ -43,15 +44,17 @@ export default function MpinSetupPage() {
     setSaving(true);
     try {
       await setMpin(pin);
-      navigate('/home');
+      // Straight into first-run setup — this page is only ever reached
+      // immediately after registering.
+      navigate('/welcome');
     } catch (err) {
-      setError(err.response?.data?.mpin?.[0] || 'Could not set MPIN.');
+      setError(getApiError(err, 'Could not set MPIN.'));
     } finally {
       setSaving(false);
     }
   };
 
-  const skip = () => navigate('/home');
+  const skip = () => navigate('/welcome');
 
   return (
     <div className="auth-page">

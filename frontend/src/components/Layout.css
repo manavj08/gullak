@@ -101,41 +101,83 @@
   left: 0;
   right: 0;
   display: flex;
-  justify-content: space-around;
+  justify-content: space-between;
   align-items: flex-end;
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
-  padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+  padding: 8px 2px calc(8px + env(safe-area-inset-bottom));
   z-index: 20;
 }
 
+/* Seven slots have to survive a 320px-wide phone, so every tab flexes down to
+   nothing rather than overflowing the bar. The label truncates before the row
+   ever wraps or scrolls sideways. */
 .bottom-nav__item {
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   text-decoration: none;
   color: var(--color-ink-muted);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 500;
-  padding: 4px 10px;
+  padding: 4px 2px;
   border-radius: var(--radius-sm);
-  min-width: 48px;
+}
+
+.bottom-nav__item svg {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+}
+
+.bottom-nav__item span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bottom-nav__item.active {
   color: var(--color-block);
 }
 
+/* The Add action sits in the middle slot and floats above the bar. It keeps a
+   fixed circular size instead of flexing, and the spacer keeps its neighbours
+   from sliding underneath it. */
 .bottom-nav__item--action {
+  flex: 0 0 auto;
   color: white;
   background: var(--color-block);
   width: 52px;
   height: 52px;
+  padding: 0;
   border-radius: 50%;
   justify-content: center;
-  margin-top: -26px;
+  margin: -26px 6px 0;
   box-shadow: 0 4px 14px rgba(44, 95, 138, 0.35);
+}
+
+.bottom-nav__item--action svg {
+  width: 26px;
+  height: 26px;
+}
+
+@media (max-width: 360px) {
+  .bottom-nav__item {
+    font-size: 0.56rem;
+  }
+  .bottom-nav__item svg {
+    width: 19px;
+    height: 19px;
+  }
+  .bottom-nav__item--action {
+    width: 46px;
+    height: 46px;
+    margin: -23px 4px 0;
+  }
 }
 
 .bottom-nav__item--action span {

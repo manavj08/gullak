@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import GullakMark from '../components/GullakMark';
 import { Button, Field, Input, Banner } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AuthPages.css';
 
 export default function LoginPage() {
@@ -20,8 +21,7 @@ export default function LoginPage() {
       await login(form.email, form.password);
       navigate('/home');
     } catch (err) {
-      const detail = err.response?.data?.detail;
-      setError(detail || 'Could not sign in. Check your email and password.');
+      setError(getApiError(err, 'Could not sign in. Check your email and password.'));
     } finally {
       setSubmitting(false);
     }

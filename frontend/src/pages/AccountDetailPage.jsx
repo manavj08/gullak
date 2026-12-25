@@ -2,24 +2,34 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   fetchAccount, blockFunds, emergencyUnblock, fetchTransactions, deleteAccount, fetchAccounts,
+  updateAccount,
 } from '../api/endpoints';
 import { formatMoney, toApiAmount, categoryLabel, accountCategoryLabel } from '../utils/money';
 import { newClientRequestId } from '../utils/idempotency';
 import GullakMark from '../components/GullakMark';
-import { Card, Spinner, Button, Field, Input, Select, Banner } from '../components/ui';
+import { Card, Spinner, Button, Field, Input, Select, Banner, ErrorState } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 import './AccountDetailPage.css';
 
 export default function AccountDetailPage() {
   const { id } = useParams();
   const [account, setAccount] = useState(null);
+  const [loadError, setLoadError] = useState('');
 
   const load = async () => {
-    const { data } = await fetchAccount(id);
-    setAccount(data);
+    setLoadError('');
+    try {
+      const { data } = await fetchAccount(id);
+      setAccount(data);
+    } catch (err) {
+      // An archived/deleted id used to leave this page spinning indefinitely.
+      setLoadError(getApiError(err, 'Could not load this account.'));
+    }
   };
 
   useEffect(() => { load(); }, [id]);
 
+  if (loadError) return <ErrorState message={loadError} onRetry={load} />;
   if (!account) return <Spinner label="Loading account" />;
 
   return account.category === 'gullak'
@@ -41,14 +51,18 @@ function GullakDetail({ account, onChange }) {
   const [submitting, setSubmitting] = useState(false);
 
   const loadExtras = async () => {
-    const [accRes, txnRes] = await Promise.all([
-      fetchAccounts({ is_archived: false }),
-      fetchTransactions({ account: account.id, include_gullak: 'true', ordering: '-timestamp' }),
-    ]);
-    const spendable = (accRes.data.results ?? accRes.data).filter((a) => a.is_block_capable);
-    setOtherAccounts(spendable);
-    if (spendable.length > 0 && !sourceAccountId) setSourceAccountId(String(spendable[0].id));
-    setTxns((txnRes.data.results ?? txnRes.data).slice(0, 15));
+    try {
+      const [accRes, txnRes] = await Promise.all([
+        fetchAccounts({ is_archived: false }),
+        fetchTransactions({ account: account.id, include_gullak: 'true', ordering: '-timestamp' }),
+      ]);
+      const spendable = (accRes.data.results ?? accRes.data).filter((a) => a.is_block_capable);
+      setOtherAccounts(spendable);
+      if (spendable.length > 0 && !sourceAccountId) setSourceAccountId(String(spendable[0].id));
+      setTxns((txnRes.data.results ?? txnRes.data).slice(0, 15));
+    } catch (err) {
+      setError(getApiError(err, 'Could not load your Gullak history.'));
+    }
   };
 
   useEffect(() => { loadExtras(); }, [account.id]);
@@ -66,7 +80,7 @@ function GullakDetail({ account, onChange }) {
       await Promise.all([onChange(), loadExtras()]);
       resetFlow();
     } catch (err) {
-      setError(err.response?.data?.amount?.[0] || err.response?.data?.detail || 'Could not block funds.');
+      setError(getApiError(err, 'Could not block funds.'));
     } finally {
       setSubmitting(false);
     }
@@ -81,7 +95,7 @@ function GullakDetail({ account, onChange }) {
       await Promise.all([onChange(), loadExtras()]);
       resetFlow();
     } catch (err) {
-      setError(err.response?.data?.amount?.[0] || err.response?.data?.detail || 'Could not unblock funds.');
+      setError(getApiError(err, 'Could not unblock funds.'));
     } finally {
       setSubmitting(false);
     }
@@ -229,8 +243,12 @@ function RegularAccountDetail({ account, onChange }) {
   const [submitting, setSubmitting] = useState(false);
 
   const loadTxns = async () => {
-    const { data } = await fetchTransactions({ account: account.id, ordering: '-timestamp' });
-    setTxns((data.results ?? data).slice(0, 10));
+    try {
+      const { data } = await fetchTransactions({ account: account.id, ordering: '-timestamp' });
+      setTxns((data.results ?? data).slice(0, 10));
+    } catch (err) {
+      setError(getApiError(err, 'Could not load this account\u2019s activity.'));
+    }
   };
 
   useEffect(() => { loadTxns(); }, [account.id]);
@@ -246,7 +264,7 @@ function RegularAccountDetail({ account, onChange }) {
       await Promise.all([onChange(), loadTxns()]);
       resetFlow();
     } catch (err) {
-      setError(err.response?.data?.amount?.[0] || err.response?.data?.detail || 'Could not block funds.');
+      setError(getApiError(err, 'Could not block funds.'));
     } finally {
       setSubmitting(false);
     }
@@ -260,7 +278,7 @@ function RegularAccountDetail({ account, onChange }) {
       await Promise.all([onChange(), loadTxns()]);
       resetFlow();
     } catch (err) {
-      setError(err.response?.data?.amount?.[0] || err.response?.data?.detail || 'Could not unblock funds.');
+      setError(getApiError(err, 'Could not unblock funds.'));
     } finally {
       setSubmitting(false);
     }
@@ -268,8 +286,15 @@ function RegularAccountDetail({ account, onChange }) {
 
   const handleDelete = async () => {
     if (!window.confirm(`Archive "${account.name}"? You can still see its history, but it will leave your active accounts.`)) return;
-    await deleteAccount(account.id);
-    navigate('/accounts');
+    setError('');
+    try {
+      await deleteAccount(account.id);
+      navigate('/accounts');
+    } catch (err) {
+      // Archiving the Gullak is rejected server-side; without this the button
+      // simply did nothing and gave no reason.
+      setError(getApiError(err, 'Could not archive this account.'));
+    }
   };
 
   return (
@@ -282,9 +307,36 @@ function RegularAccountDetail({ account, onChange }) {
       </div>
 
       {account.is_block_capable ? (
-        <Card className="balance-card balance-card--unblock">
-          <p className="balance-card__label">Available to spend</p>
-          <p className="balance-card__amount">{formatMoney(account.unblock_balance)}</p>
+        // Total at the top, then how it splits. `gullak_saved` is derived from
+        // the ledger rather than the account's block_balance column, which stays
+        // at zero because blocking moves the money into the Gullak account.
+        <Card className="balance-card balance-card--total">
+          <p className="balance-card__label">Total balance</p>
+          <p className="balance-card__amount">{formatMoney(account.total_balance)}</p>
+          <div className="balance-split">
+            <div className="balance-split__item">
+              <span className="balance-split__dot balance-split__dot--available" />
+              <div>
+                <p className="balance-split__label">Available to use</p>
+                <p className="balance-split__value">{formatMoney(account.unblock_balance)}</p>
+              </div>
+            </div>
+            <div className="balance-split__item">
+              <span className="balance-split__dot balance-split__dot--saved" />
+              <div>
+                <p className="balance-split__label">Saved in Gullak</p>
+                <p className="balance-split__value">{formatMoney(account.gullak_saved)}</p>
+              </div>
+            </div>
+          </div>
+          {Number(account.total_balance) > 0 && (
+            <div className="balance-split__bar" aria-hidden="true">
+              <div
+                className="balance-split__bar-fill"
+                style={{ width: `${Math.min(100, (Number(account.gullak_saved) / Number(account.total_balance)) * 100)}%` }}
+              />
+            </div>
+          )}
         </Card>
       ) : (
         <Card className="balance-card">
@@ -307,11 +359,24 @@ function RegularAccountDetail({ account, onChange }) {
         </Card>
       )}
 
-      {account.is_block_capable && !mode && (
+      {!mode && (
         <div className="action-row">
-          <Button variant="success" onClick={() => setMode('block')}>Block into Gullak</Button>
-          <Button variant="danger" onClick={() => setMode('unblock-confirm')}>Emergency unblock</Button>
+          {account.is_block_capable && (
+            <>
+              <Button variant="success" onClick={() => setMode('block')}>Block into Gullak</Button>
+              <Button variant="danger" onClick={() => setMode('unblock-confirm')}>Emergency unblock</Button>
+            </>
+          )}
+          <Button variant="secondary" onClick={() => setMode('edit')}>Edit details</Button>
         </div>
+      )}
+
+      {mode === 'edit' && (
+        <EditAccountForm
+          account={account}
+          onCancel={resetFlow}
+          onSaved={async () => { await onChange(); resetFlow(); }}
+        />
       )}
 
       {mode === 'block' && (
@@ -375,7 +440,12 @@ function RegularAccountDetail({ account, onChange }) {
               <div className="txn-row" key={t.id}>
                 <div>
                   <p className="txn-row__note">{t.note || categoryLabel(t.category)}</p>
-                  <p className="txn-row__meta">{new Date(t.timestamp).toLocaleDateString()}</p>
+                  <p className="txn-row__meta">
+                    {t.counterparty && (t.type === 'lend' || t.type === 'borrow')
+                      ? `${t.type === 'lend' ? 'Lent to' : 'Borrowed from'} ${t.counterparty} · `
+                      : ''}
+                    {new Date(t.timestamp).toLocaleDateString()}
+                  </p>
                 </div>
                 <p className="txn-row__amount">{formatMoney(t.amount)}</p>
               </div>
@@ -386,5 +456,104 @@ function RegularAccountDetail({ account, onChange }) {
 
       <button className="archive-link" onClick={handleDelete}>Archive this account</button>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Edit an account's own details. Investment values and loan balances had no
+// edit path anywhere in the app, so once an account was created its "current
+// value" or "amount owed" could never change again. Spendable balances stay
+// read-only here on purpose — those only move through transactions, so they
+// always have a matching history entry.
+// ---------------------------------------------------------------------------
+function EditAccountForm({ account, onCancel, onSaved }) {
+  const [name, setName] = useState(account.name || '');
+  const [accountType, setAccountType] = useState(account.account_type || '');
+  const [principal, setPrincipal] = useState(account.principal ?? '');
+  const [currentValue, setCurrentValue] = useState(account.current_value ?? '');
+  const [maturityDate, setMaturityDate] = useState(account.maturity_date || '');
+  const [amountOwed, setAmountOwed] = useState(account.amount_owed ?? '');
+  const [dueDate, setDueDate] = useState(account.due_date || '');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const isInvestment = account.category === 'revenue_generation';
+  const isLoan = account.category === 'loan_debt';
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSaving(true);
+    try {
+      const payload = { name: name.trim(), account_type: accountType.trim() };
+      if (isInvestment) {
+        payload.principal = toApiAmount(principal || 0);
+        payload.current_value = toApiAmount(currentValue || 0);
+        payload.maturity_date = maturityDate || null;
+      } else if (isLoan) {
+        payload.amount_owed = toApiAmount(amountOwed || 0);
+        payload.due_date = dueDate || null;
+      }
+      await updateAccount(account.id, payload);
+      await onSaved();
+    } catch (err) {
+      setError(getApiError(err, 'Could not save these changes.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="action-panel">
+      <h3>Edit account</h3>
+      {error && <Banner tone="warn">{error}</Banner>}
+      <form onSubmit={handleSubmit}>
+        <Field label="Name" htmlFor="edit_name">
+          <Input id="edit_name" required value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Account type" htmlFor="edit_type" hint="e.g. UPI, Savings Account, Mutual Fund">
+          <Input id="edit_type" required value={accountType} onChange={(e) => setAccountType(e.target.value)} />
+        </Field>
+
+        {isInvestment && (
+          <>
+            <Field label="Principal invested (₹)" htmlFor="edit_principal">
+              <Input id="edit_principal" type="number" min="0" step="0.01"
+                value={principal} onChange={(e) => setPrincipal(e.target.value)} />
+            </Field>
+            <Field label="Current value (₹)" htmlFor="edit_current_value" hint="Update this as the investment grows or falls.">
+              <Input id="edit_current_value" type="number" min="0" step="0.01"
+                value={currentValue} onChange={(e) => setCurrentValue(e.target.value)} />
+            </Field>
+            <Field label="Maturity date (optional)" htmlFor="edit_maturity">
+              <Input id="edit_maturity" type="date" value={maturityDate} onChange={(e) => setMaturityDate(e.target.value)} />
+            </Field>
+          </>
+        )}
+
+        {isLoan && (
+          <>
+            <Field label="Amount owed (₹)" htmlFor="edit_owed" hint="Lower this as you pay the loan down.">
+              <Input id="edit_owed" type="number" min="0" step="0.01"
+                value={amountOwed} onChange={(e) => setAmountOwed(e.target.value)} />
+            </Field>
+            <Field label="Due date (optional)" htmlFor="edit_due">
+              <Input id="edit_due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </Field>
+          </>
+        )}
+
+        {account.is_block_capable && (
+          <p className="muted" style={{ marginTop: -4 }}>
+            Balances change through transactions and Gullak blocks, so they stay read-only here.
+          </p>
+        )}
+
+        <div className="action-row">
+          <Button type="submit" disabled={saving || !name.trim()}>{saving ? 'Saving…' : 'Save changes'}</Button>
+          <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
+        </div>
+      </form>
+    </Card>
   );
 }

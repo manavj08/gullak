@@ -149,3 +149,10 @@
 }
 .pending-modal__goal-option span:first-of-type { flex: 1; font-weight: 600; }
 .pending-modal__split-list { margin-top: 12px; }
+
+.account-mini__split {
+  margin: 2px 0 0;
+  font-size: 0.7rem;
+  color: var(--color-ink-muted);
+  line-height: 1.35;
+}

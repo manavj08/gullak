@@ -37,3 +37,111 @@
 .txn-type-badge--income, .txn-type-badge--borrow { color: var(--color-unblock); }
 .txn-type-badge--expense, .txn-type-badge--lend { color: var(--color-warn); }
 .txn-type-badge--transfer { color: var(--color-block); }
+
+.txn-row__settle {
+  margin-top: 6px;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.txn-row__settle:hover:not(:disabled) {
+  background: var(--color-surface-alt);
+  color: var(--color-ink);
+}
+
+.txn-row__settle:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.transactions-page__more {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* Expandable transaction detail -------------------------------------------- */
+.txn-row--open { background: var(--color-surface-alt); border-radius: var(--radius-sm); }
+
+.txn-row__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.txn-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.txn-row__summary .txn-row__note {
+  font-weight: 600;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.txn-row__summary .txn-row__meta {
+  font-size: 0.76rem;
+  color: var(--color-ink-muted);
+}
+
+.txn-row__chevron {
+  display: flex;
+  color: var(--color-ink-muted);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+.txn-row__chevron--open { transform: rotate(180deg); }
+
+.txn-detail {
+  margin: 10px 0 4px;
+  padding: 12px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.txn-detail > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.txn-detail dt {
+  font-size: 0.76rem;
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+}
+
+.txn-detail dd {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.txn-detail__action { justify-content: flex-end; }

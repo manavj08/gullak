@@ -4,11 +4,28 @@ import PageHeader from './PageHeader';
 import { useAuth } from '../context/AuthContext';
 import './Layout.css';
 
-const NAV_ITEMS = [
+// Bottom-bar order is deliberate: 7 slots, with the Add (+) action sitting in
+// slot 4 — the exact middle, under the thumb — and Profile pinned to the far
+// right, which is where people reach for account settings.
+const BOTTOM_NAV_ITEMS = [
   { to: '/home', label: 'Home', icon: HomeIcon },
   { to: '/accounts', label: 'Accounts', icon: WalletIcon },
-  { to: '/add', label: 'Add', icon: PlusIcon, isAction: true },
   { to: '/goals', label: 'Goals', icon: TargetIcon },
+  { to: '/add', label: 'Add', icon: PlusIcon, isAction: true },
+  { to: '/shared-accounts', label: 'Shared', icon: PeopleIcon },
+  { to: '/splits', label: 'Splits', icon: SplitIcon },
+  { to: '/profile', label: 'Profile', icon: UserIcon },
+];
+
+// The desktop rail is a plain vertical list, so it reads better in reading order
+// with the Add action first rather than stranded in the middle.
+const SIDE_RAIL_ITEMS = [
+  { to: '/home', label: 'Home', icon: HomeIcon },
+  { to: '/add', label: 'Add', icon: PlusIcon },
+  { to: '/accounts', label: 'Accounts', icon: WalletIcon },
+  { to: '/goals', label: 'Goals', icon: TargetIcon },
+  { to: '/shared-accounts', label: 'Shared', icon: PeopleIcon },
+  { to: '/splits', label: 'Splits', icon: SplitIcon },
   { to: '/profile', label: 'Profile', icon: UserIcon },
 ];
 
@@ -35,7 +52,7 @@ function SideRail() {
         <span>Gullak</span>
       </div>
       <ul className="side-rail__list">
-        {NAV_ITEMS.map((item) => (
+        {SIDE_RAIL_ITEMS.map((item) => (
           <li key={item.to}>
             <NavLink to={item.to} className={({ isActive }) => `side-rail__link${isActive ? ' active' : ''}`}>
               <item.icon />
@@ -43,18 +60,6 @@ function SideRail() {
             </NavLink>
           </li>
         ))}
-        <li>
-          <NavLink to="/shared-accounts" className={({ isActive }) => `side-rail__link${isActive ? ' active' : ''}`}>
-            <PeopleIcon />
-            <span>Shared</span>
-          </NavLink>
-        </li>
-        <li>
-          <NavLink to="/splits" className={({ isActive }) => `side-rail__link${isActive ? ' active' : ''}`}>
-            <SplitIcon />
-            <span>Splits</span>
-          </NavLink>
-        </li>
       </ul>
       <button
         className="side-rail__lock"
@@ -69,10 +74,12 @@ function SideRail() {
 function BottomNav() {
   return (
     <nav className="bottom-nav" aria-label="Main navigation">
-      {NAV_ITEMS.map((item) => (
+      {BOTTOM_NAV_ITEMS.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
+          title={item.label}
+          aria-label={item.label}
           className={({ isActive }) =>
             `bottom-nav__item${isActive ? ' active' : ''}${item.isAction ? ' bottom-nav__item--action' : ''}`
           }
@@ -81,20 +88,6 @@ function BottomNav() {
           <span>{item.label}</span>
         </NavLink>
       ))}
-      <NavLink
-        to="/shared-accounts"
-        className={({ isActive }) => `bottom-nav__item${isActive ? ' active' : ''}`}
-      >
-        <PeopleIcon />
-        <span>Shared</span>
-      </NavLink>
-      <NavLink
-        to="/splits"
-        className={({ isActive }) => `bottom-nav__item${isActive ? ' active' : ''}`}
-      >
-        <SplitIcon />
-        <span>Splits</span>
-      </NavLink>
     </nav>
   );
 }

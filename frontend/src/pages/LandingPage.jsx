@@ -62,7 +62,7 @@ export default function LandingPage() {
           <h1>Save on your own. <br />Save together.</h1>
           <p>
             Gullak helps you set aside money without losing access to it in an emergency,
-            hit your goals faster, and now, save toward something with the people who matter \u2014
+            hit your goals faster, and now, save toward something with the people who matter —
             a partner, family, or friends.
           </p>
           <div className="landing-hero__cta">
@@ -95,7 +95,7 @@ export default function LandingPage() {
           <GullakMark size={20} />
           <span>Gullak</span>
         </div>
-        <p>A personal and shared savings tracker. Not a bank \u2014 no real money moves through Gullak.</p>
+        <p>A personal and shared savings tracker. Not a bank — no real money moves through Gullak.</p>
       </footer>
     </div>
   );

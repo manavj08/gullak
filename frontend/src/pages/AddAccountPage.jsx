@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { createAccount } from '../api/endpoints';
 import { toApiAmount } from '../utils/money';
 import { Card, Field, Input, Select, Button, Banner } from '../components/ui';
+import { getApiError } from '../utils/apiError';
 
 const TYPE_SUGGESTIONS = {
   daily_transaction: ['UPI', 'Cash', 'Digital Wallet'],
@@ -46,9 +47,7 @@ export default function AddAccountPage() {
       const { data } = await createAccount(payload);
       navigate(`/accounts/${data.id}`);
     } catch (err) {
-      const data = err.response?.data;
-      const firstError = data && typeof data === 'object' ? Object.values(data)[0] : null;
-      setError((Array.isArray(firstError) ? firstError[0] : firstError) || 'Could not create account.');
+      setError(getApiError(err, 'Could not create account.'));
     } finally {
       setSubmitting(false);
     }

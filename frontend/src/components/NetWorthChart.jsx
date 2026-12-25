@@ -64,7 +64,7 @@ export default function NetWorthChart() {
       {error && <Banner tone="warn">{error}</Banner>}
 
       {data === null ? (
-        <Spinner label="Loading net worth history" />
+        <Spinner label="Loading net worth history" compact />
       ) : data.length === 0 ? (
         <p className="net-worth-chart__empty">Not enough history yet.</p>
       ) : (

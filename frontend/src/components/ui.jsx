@@ -1,3 +1,4 @@
+import LoadingAnimation from './LoadingAnimation';
 import './ui.css';
 
 export function Card({ children, className = '', ...rest }) {
@@ -56,11 +57,24 @@ export function EmptyState({ icon, title, message, action }) {
   );
 }
 
-export function Spinner({ label = 'Loading…' }) {
+// Shown in place of a page's content when its initial load failed. Always offers
+// a retry so a transient network blip never leaves the user on a dead spinner.
+export function ErrorState({ message, onRetry, retrying = false }) {
   return (
-    <div className="ui-spinner-wrap" role="status" aria-live="polite">
-      <div className="ui-spinner" />
-      <span className="sr-only">{label}</span>
+    <div className="ui-error-state" role="alert">
+      <p className="ui-error-state__message">{message}</p>
+      {onRetry && (
+        <Button variant="secondary" onClick={onRetry} disabled={retrying}>
+          {retrying ? 'Retrying…' : 'Try again'}
+        </Button>
+      )}
     </div>
   );
+}
+
+// Every loading state in the app funnels through here, so switching this one
+// component swaps the plain CSS ring for the branded animation everywhere at
+// once. The API is unchanged, so no call site needed touching.
+export function Spinner({ label = 'Loading…', compact = false }) {
+  return <LoadingAnimation label={label} compact={compact} />;
 }

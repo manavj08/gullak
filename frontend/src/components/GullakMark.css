@@ -1,0 +1,12 @@
+.gullak-mark {
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+/* Flattens the illustration to a white silhouette for dark surfaces.
+   brightness(0) crushes every colour to black, invert(1) flips it to white. */
+.gullak-mark--mono {
+  filter: brightness(0) invert(1);
+}

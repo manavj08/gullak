@@ -76,3 +76,22 @@
 .split-row__input input {
   text-align: right;
 }
+
+.split-total {
+  margin: 14px 0 4px;
+  color: var(--color-ink-muted);
+  font-size: 0.9rem;
+}
+
+.split-total--over {
+  color: var(--color-warn);
+  font-weight: 600;
+}
+
+.split-results__actions,
+.split-shared-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
