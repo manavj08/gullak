@@ -132,8 +132,81 @@ class Account(models.Model):
         return self.owner_type in (AccountOwnerType.SHARED_PAIR, AccountOwnerType.SHARED_GROUP)
 
     @property
+    def gullak_saved(self):
+        """
+        How much of the Gullak total was set aside *from this account*.
+
+        Blocking money physically moves it into the Gullak account (see
+        services.block_funds), so an account's own `block_balance` column stays
+        at zero — which is why the Accounts list used to show "₹0 saved" no
+        matter how much had been blocked. The real figure only exists in the
+        ledger, as the two gullak_block / gullak_unblock legs recorded against
+        this account, so it's derived rather than stored.
+
+        Display-only: deliberately NOT part of net_worth_contribution, since the
+        Gullak account already contributes that money to net worth. Counting it
+        here as well would double it.
+        """
+        if self.category == AccountCategory.GULLAK or not self.is_block_capable:
+            return ZERO
+        if self.is_shared:
+            # A shared account's set-aside money is its pooled balance, which
+            # (unlike a personal account's) really does live in block_balance.
+            return self.block_balance
+        from django.db.models import Case, Sum, When, DecimalField
+        # Contributions to a *shared* account reuse the same gullak_block leg
+        # type, so counting by type alone would report shared-pool money as
+        # personal Gullak savings. Both movements always link their two legs via
+        # transfer_pair, so the other leg's account is what distinguishes them:
+        # only legs paired against the personal Gullak account count here.
+        totals = self.transactions.filter(
+            transfer_pair__account__category=AccountCategory.GULLAK,
+        ).aggregate(
+            net=Sum(
+                Case(
+                    When(type=TransactionType.GULLAK_BLOCK, then='amount'),
+                    When(type=TransactionType.GULLAK_UNBLOCK, then=-F('amount')),
+                    default=Decimal('0.00'),
+                    output_field=DecimalField(max_digits=12, decimal_places=2),
+                )
+            )
+        )
+        net = totals['net'] or ZERO
+        # Emergency unblocks can exceed what this account originally set aside
+        # (the Gullak is one shared pool), so never report a negative.
+        return net if net > ZERO else ZERO
+
+    @property
+    def total_balance(self):
+        """What this account is worth in total, for display at the top of the
+        account views: spendable money plus whatever it has set aside."""
+        if self.category == AccountCategory.GULLAK:
+            return self.unblock_balance
+        if self.is_block_capable:
+            # Holds for shared accounts too: gullak_saved returns their pooled
+            # block_balance, so total = available + set aside either way.
+            return self.unblock_balance + self.gullak_saved
+        if self.category == AccountCategory.REVENUE_GENERATION:
+            return self.current_value or ZERO
+        if self.category == AccountCategory.LOAN_DEBT:
+            return self.amount_owed or ZERO
+        return ZERO
+
+    @property
     def net_worth_contribution(self):
-        """Signed contribution to a net-worth calculation, in rupees. Gullak is counted via unblock_balance (its total)."""
+        """
+        Signed contribution to a net-worth calculation, in rupees. Gullak is
+        counted via unblock_balance (its total).
+
+        A shared account contributes ZERO here on purpose. The account row is
+        owned by whoever created it, but its pooled balance is everyone's money —
+        counting it whole would have put the other members' contributions into
+        the creator's net worth, and left members who contributed but didn't
+        create the account with nothing counted at all. services.compute_net_worth
+        adds back each user's *own* recorded contribution instead.
+        """
+        if self.is_shared:
+            return ZERO
         if self.category == AccountCategory.GULLAK:
             return self.unblock_balance
         if self.category in BLOCK_CAPABLE_CATEGORIES:
@@ -233,6 +306,10 @@ class Transaction(models.Model):
         max_length=20, choices=TransactionCategory.choices, default=TransactionCategory.UNCATEGORIZED
     )
     note = models.CharField(max_length=255, blank=True)
+    counterparty = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text="Lend/borrow only — who the money was lent to or borrowed from.",
+    )
     settled = models.BooleanField(default=False, help_text="Lend/borrow only — manually marked settled.")
     transfer_pair = models.ForeignKey(
         'self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',

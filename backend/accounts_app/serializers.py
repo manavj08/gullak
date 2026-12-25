@@ -16,7 +16,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         user = User(
             username=validated_data['username'],
             email=validated_data['email'],
-            phone=validated_data.get('phone'),
+            # Blank -> None, so an omitted optional phone doesn't collide with
+            # every other user who also omitted it (the column is unique).
+            phone=validated_data.get('phone') or None,
         )
         user.set_password(validated_data['password'])
         user.save()
@@ -28,7 +30,10 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'phone', 'daily_reminder_time', 'has_mpin', 'upi_id']
+        fields = [
+            'id', 'username', 'email', 'phone', 'daily_reminder_time', 'has_mpin', 'upi_id',
+            'onboarding_dismissed',
+        ]
         read_only_fields = ['id', 'email']
 
     def get_has_mpin(self, obj):

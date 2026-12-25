@@ -166,6 +166,7 @@ class CreateTransactionView(APIView):
                 amount=data['amount'],
                 category=data.get('category') or None,
                 note=data.get('note', ''),
+                counterparty=data.get('counterparty', ''),
                 client_request_id=data.get('client_request_id') or None,
             )
         except DjangoValidationError as e:

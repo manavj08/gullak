@@ -7,6 +7,9 @@ class AccountSerializer(serializers.ModelSerializer):
     net_worth_contribution = serializers.ReadOnlyField()
     is_block_capable = serializers.ReadOnlyField()
     is_gullak = serializers.ReadOnlyField()
+    # Derived, display-only: see Account.gullak_saved.
+    gullak_saved = serializers.ReadOnlyField()
+    total_balance = serializers.ReadOnlyField()
 
     class Meta:
         model = Account
@@ -16,6 +19,7 @@ class AccountSerializer(serializers.ModelSerializer):
             'principal', 'current_value', 'maturity_date',
             'credit_limit', 'amount_used', 'amount_owed', 'due_date',
             'is_archived', 'is_block_capable', 'is_gullak', 'net_worth_contribution',
+            'gullak_saved', 'total_balance',
             'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
@@ -53,7 +57,7 @@ class TransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Transaction
         fields = [
-            'id', 'account', 'type', 'amount', 'category', 'note',
+            'id', 'account', 'type', 'amount', 'category', 'note', 'counterparty',
             'settled', 'transfer_pair', 'client_request_id', 'timestamp',
         ]
         read_only_fields = ['id', 'transfer_pair', 'timestamp']
@@ -65,6 +69,9 @@ class CreateTransactionSerializer(serializers.Serializer):
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal('0.01'))
     category = serializers.CharField(required=False, allow_blank=True)
     note = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    # Optional at the API level so existing clients and seed data keep working;
+    # the app's Add Transaction form requires it for lend/borrow.
+    counterparty = serializers.CharField(required=False, allow_blank=True, max_length=100)
     client_request_id = serializers.CharField(required=False, allow_blank=True, max_length=64)
 
     def validate_account(self, account):

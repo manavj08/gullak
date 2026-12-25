@@ -35,8 +35,23 @@ def compute_gullak_total(user) -> Decimal:
 
 
 def compute_net_worth(user) -> Decimal:
+    """
+    Everything the user owns minus what they owe.
+
+    Shared accounts contribute nothing via net_worth_contribution (see the note
+    there); each member's own recorded contribution is added back here instead,
+    so pooled money lands with the person who actually put it in rather than
+    with whoever happened to create the group.
+    """
+    from social.models import SharedContribution
+
     accounts = Account.objects.filter(user=user, is_archived=False)
-    return sum((a.net_worth_contribution for a in accounts), ZERO)
+    total = sum((a.net_worth_contribution for a in accounts), ZERO)
+
+    own_shared = SharedContribution.objects.filter(
+        user=user, account__is_archived=False,
+    ).aggregate(total=Sum('contributed_amount'))['total'] or ZERO
+    return total + own_shared
 
 
 # ================================================================================
@@ -118,7 +133,7 @@ def spend_by_category(user, days: int = 30) -> list:
 
 @db_transaction.atomic
 def create_transaction(*, user, account: Account, type_: str, amount: Decimal, category=None,
-                        note='', client_request_id=None) -> Transaction:
+                        note='', counterparty='', client_request_id=None) -> Transaction:
     """
     Creates a transaction and applies its effect on the account's unblock_balance.
     Idempotent via client_request_id (double-submit protection).
@@ -150,7 +165,10 @@ def create_transaction(*, user, account: Account, type_: str, amount: Decimal, c
 
     txn = Transaction.objects.create(
         user=user, account=account, type=type_, amount=amount,
-        category=category or 'uncategorized', note=note, client_request_id=client_request_id,
+        category=category or 'uncategorized', note=note,
+        # Only meaningful for lend/borrow; ignored for income/expense.
+        counterparty=(counterparty or '') if type_ in (TransactionType.LEND, TransactionType.BORROW) else '',
+        client_request_id=client_request_id,
     )
     return txn
 

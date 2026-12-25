@@ -58,6 +58,7 @@ class Command(BaseCommand):
             username='demo_student', email=DEMO_EMAIL, phone='+919812345678', password=DEMO_PASSWORD,
         )
         user.set_mpin('1234')
+        user.onboarding_dismissed = True
         user.save()
         # Gullak account was auto-created by the post_save signal — no need to create it here.
 
@@ -67,6 +68,7 @@ class Command(BaseCommand):
             username=DEMO2_USERNAME, email=DEMO2_EMAIL, phone='+919812345679', password=DEMO2_PASSWORD,
         )
         friend.set_mpin('1234')
+        friend.onboarding_dismissed = True
         friend.save()
 
         upi = Account.objects.create(
@@ -136,7 +138,7 @@ class Command(BaseCommand):
         _backdate(allowance_txn, today - timedelta(days=12))
         borrow_txn = wallet_services.create_transaction(
             user=user, account=upi, type_='borrow', amount=Decimal('500.00'),
-            category='other', note='Borrowed from roommate',
+            category='other', note='Borrowed for groceries', counterparty='Roommate',
         )
         _backdate(borrow_txn, today - timedelta(days=6))
 

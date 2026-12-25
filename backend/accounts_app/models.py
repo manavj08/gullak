@@ -24,9 +24,39 @@ class User(AbstractUser):
         max_length=100, null=True, blank=True,
         help_text="Self-reported UPI ID (e.g. name@bank), used to build settlement pay links. Not verified.",
     )
+    onboarding_dismissed = models.BooleanField(
+        default=False,
+        help_text=(
+            "Set when the user finishes or skips first-run setup. Whether each setup "
+            "step is *done* is derived from real data (accounts, Gullak balance, goals) "
+            "rather than stored — this flag only records that they no longer want to be "
+            "prompted, so it follows the account across devices."
+        ),
+    )
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
+
+    def save(self, *args, **kwargs):
+        """
+        Store an omitted phone number as NULL rather than an empty string.
+
+        `phone` is both unique and optional. A blank string is NOT NULL as far
+        as the database is concerned, so every user who skipped the optional
+        phone field would share the value '' — the first one saved fine and the
+        second raised `UNIQUE constraint failed: accounts_app_user.phone`.
+        NULLs are exempt from uniqueness, which is the behaviour an optional
+        unique column needs.
+
+        Normalising here rather than only in the register serializer means every
+        write path is covered: registration, profile edits, the admin, and seed
+        commands alike.
+        """
+        if self.phone is not None and not str(self.phone).strip():
+            self.phone = None
+        elif self.phone is not None:
+            self.phone = str(self.phone).strip()
+        super().save(*args, **kwargs)
 
     def set_mpin(self, raw_mpin: str):
         self.mpin_hash = make_password(raw_mpin)

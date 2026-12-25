@@ -2,6 +2,7 @@ import re
 from urllib.parse import parse_qs, urlparse
 
 from django.core import mail
+from django.core.cache import cache
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
@@ -158,3 +159,76 @@ class PasswordResetTests(APITestCase):
             resp = self.client.post(reverse('password_reset'), {'email': 'erin@example.com'})
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.data['detail'], 'If that email exists, a reset link has been sent.')
+
+
+class BlankPhoneRegistrationTests(APITestCase):
+    """
+    Regression tests for `UNIQUE constraint failed: accounts_app_user.phone`.
+
+    `phone` is optional but unique. A blank value used to be stored as '' rather
+    than NULL, so the first user who skipped the field occupied '' and the next
+    one crashed with a 500. NULLs are exempt from uniqueness, so blank phones
+    must normalise to None.
+    """
+
+    def setUp(self):
+        # Registration is rate-limited (10/min, scoped throttle backed by the
+        # default cache). Several of these tests register more than once, so the
+        # throttle history is cleared between them.
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def _register(self, username, email, phone=None):
+        payload = {'username': username, 'email': email, 'password': 'Str0ngPass!23'}
+        if phone is not None:
+            payload['phone'] = phone
+        return self.client.post(reverse('register'), payload)
+
+    def test_two_users_can_register_with_a_blank_phone(self):
+        first = self._register('blankone', 'blankone@example.com', phone='')
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        # This is the call that used to raise IntegrityError -> 500.
+        second = self._register('blanktwo', 'blanktwo@example.com', phone='')
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
+
+    def test_two_users_can_register_with_the_phone_field_omitted(self):
+        self.assertEqual(self._register('omitone', 'omitone@example.com').status_code,
+                         status.HTTP_201_CREATED)
+        self.assertEqual(self._register('omittwo', 'omittwo@example.com').status_code,
+                         status.HTTP_201_CREATED)
+
+    def test_blank_phone_is_stored_as_null_not_empty_string(self):
+        self._register('nullphone', 'nullphone@example.com', phone='')
+        user = User.objects.get(email='nullphone@example.com')
+        self.assertIsNone(user.phone)
+
+    def test_whitespace_only_phone_is_also_stored_as_null(self):
+        # DRF trims CharField whitespace, so '   ' arrives as '' and must be
+        # normalised to NULL like any other blank value.
+        resp = self._register('spacephone', 'spacephone@example.com', phone='   ')
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertIsNone(User.objects.get(email='spacephone@example.com').phone)
+
+    def test_a_real_phone_number_is_still_saved(self):
+        self._register('realphone', 'realphone@example.com', phone='+919820100999')
+        self.assertEqual(User.objects.get(email='realphone@example.com').phone, '+919820100999')
+
+    def test_duplicate_real_phone_is_rejected_cleanly_with_400(self):
+        self._register('dupone', 'dupone@example.com', phone='+919820100998')
+        resp = self._register('duptwo', 'duptwo@example.com', phone='+919820100998')
+        # A genuine duplicate must still be a validation error, not a 500.
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('phone', resp.data)
+
+    def test_clearing_a_phone_via_profile_update_does_not_collide(self):
+        self._register('clearone', 'clearone@example.com', phone='+919820100997')
+        self._register('cleartwo', 'cleartwo@example.com', phone='+919820100996')
+        for email in ('clearone@example.com', 'cleartwo@example.com'):
+            user = User.objects.get(email=email)
+            self.client.force_authenticate(user)
+            resp = self.client.patch(reverse('me'), {'phone': ''})
+            self.assertEqual(resp.status_code, status.HTTP_200_OK)
+            user.refresh_from_db()
+            self.assertIsNone(user.phone)
