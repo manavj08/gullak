@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Expenses — {{ account.name }}{% endblock %}
+{% block page_title %}{{ account.name }} expenses{% endblock %}
+{% block header_left %}<a href="{% url 'social:shared_account_detail' account.pk %}" class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <div class="card">
+    <p class="text-sm text-muted">
+      This is a debt ledger, kept apart from the group's pooled savings. Logging an expense here
+      never moves anyone's contribution — it only records who owes whom.
+    </p>
+    <a href="{% url 'expenses:settlements' account.pk %}" class="btn-secondary btn-sm mt-4">Work out who owes whom</a>
+  </div>
+
+  <section class="card">
+    <h2 class="mb-4 font-display text-lg font-bold">Log an expense</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% include 'partials/_form_errors.html' %}
+      {% include 'partials/_field.html' with field=form.description %}
+      {% include 'partials/_field.html' with field=form.amount %}
+      {% include 'partials/_field.html' with field=form.paid_by %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include 'partials/_field.html' with field=form.category %}
+        {% include 'partials/_field.html' with field=form.expense_date %}
+      </div>
+
+      <div class="field">
+        <span class="form-label">Split between</span>
+        <div class="space-y-2">
+          {% for checkbox in form.participants %}
+            <label class="flex items-center gap-2.5 text-sm">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="form-label">How to split it</span>
+        <div class="flex gap-2">
+          {% for radio in form.split_type %}
+            <label class="flex-1 cursor-pointer rounded-xl border border-ink-600 px-3 py-2.5 text-center text-sm has-[:checked]:border-marigold has-[:checked]:bg-marigold-soft has-[:checked]:text-marigold">
+              <input type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}" class="sr-only"
+                     data-split-type {% if radio.data.selected %}checked{% endif %}>
+              {{ radio.choice_label }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div data-split-panel="exact" hidden>
+        <p class="eyebrow mb-2">Exact amounts</p>
+        {% for member in members %}
+          <div class="mb-2 flex items-center gap-3" data-share-row="{{ member.user_id }}">
+            <span class="min-w-0 flex-1 truncate text-sm">{{ member.user|display_name }}</span>
+            <input class="form-input w-32" type="number" step="0.01" min="0" name="exact_{{ member.user_id }}" placeholder="0.00">
+          </div>
+        {% endfor %}
+        <p class="mt-1 text-xs text-muted">These have to add up to the total exactly.</p>
+      </div>
+
+      {% include 'partials/_field.html' with field=form.note %}
+      <button type="submit" class="btn-primary w-full">Log expense</button>
+    </form>
+  </section>
+
+  <section>
+    <h2 class="mb-3 font-display text-lg font-bold">Logged so far</h2>
+    {% if expenses %}
+      <div class="space-y-3">
+        {% for expense in expenses %}
+          <div class="card">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="truncate font-medium">{{ expense.description }}</p>
+                <p class="text-xs text-muted">
+                  {{ expense.paid_by|display_name }} paid · {{ expense.expense_date|date:'j M Y' }} ·
+                  {{ expense.get_category_display }} · {{ expense.get_split_type_display }}
+                </p>
+              </div>
+              <p class="money shrink-0 text-sm">{{ expense.amount|rupees }}</p>
+            </div>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              {% for share in expense.shares.all %}
+                <span class="chip">{{ share.user|display_name }} {{ share.share_amount|rupees }}</span>
+              {% endfor %}
+            </div>
+            {% if expense.created_by_id == request.user.id or expense.paid_by_id == request.user.id %}
+              <form method="post" action="{% url 'expenses:delete_expense' account.pk expense.pk %}"
+                    class="mt-3" data-confirm="Remove this expense?">
+                {% csrf_token %}
+                <button type="submit" class="btn-ghost btn-sm text-chili">Remove</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card text-sm text-muted">Nothing logged yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

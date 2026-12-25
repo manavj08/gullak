@@ -1,0 +1,102 @@
+{% extends 'public.html' %}
+{% load static %}
+
+{% block title %}Gullak — block it before you spend it{% endblock %}
+
+{% block body %}
+<div class="mx-auto w-full max-w-5xl px-5 py-8">
+
+  <header class="flex items-center justify-between">
+    <a href="{% url 'accounts:landing' %}" class="flex items-center gap-2.5">
+      {% include 'partials/_mark.html' with size=28 %}
+      <span class="font-display text-xl font-bold">Gullak</span>
+    </a>
+    <nav class="flex items-center gap-2">
+      <a href="{% url 'accounts:login' %}" class="btn-ghost">Sign in</a>
+      <a href="{% url 'accounts:register' %}" class="btn-primary">Get started</a>
+    </nav>
+  </header>
+
+  {% include 'partials/_messages.html' %}
+
+  <section class="mt-14 grid gap-10 lg:mt-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+    <div>
+      <p class="eyebrow">Block. Earn. Learn.</p>
+      <h1 class="mt-4 font-display text-4xl font-bold leading-[1.08] sm:text-5xl">
+        UPI made spending<br>invisible.<br>
+        <span class="text-marigold">Gullak makes saving<br>hard to undo.</span>
+      </h1>
+      <p class="mt-5 max-w-md text-base leading-relaxed text-muted">
+        Move money into your Gullak and it leaves your spendable balance for real —
+        pulling it back takes a deliberate emergency unblock, not a tap. Set goals,
+        keep a streak, split bills with friends, and settle over UPI.
+      </p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href="{% url 'accounts:register' %}" class="btn-primary px-5 py-3">Open your Gullak</a>
+        <a href="{% url 'accounts:login' %}" class="btn-secondary px-5 py-3">I already have one</a>
+      </div>
+    </div>
+
+    {# The thesis, as a receipt: the small forgettable spends that add up. #}
+    <div class="card-tight overflow-hidden">
+      <div class="flex items-center justify-between border-b border-ink-700 px-5 py-3">
+        <p class="eyebrow">This week, unnoticed</p>
+        <p class="money text-sm text-chili">−₹1,145.00</p>
+      </div>
+      <ul class="divide-y divide-ink-700 text-sm">
+        {% for item in "x"|make_list %}{% endfor %}
+        <li class="flex items-center justify-between px-5 py-2.5"><span class="text-muted">Chai, twice</span><span class="money text-chili">−₹40.00</span></li>
+        <li class="flex items-center justify-between px-5 py-2.5"><span class="text-muted">Auto to campus</span><span class="money text-chili">−₹120.00</span></li>
+        <li class="flex items-center justify-between px-5 py-2.5"><span class="text-muted">Late-night order</span><span class="money text-chili">−₹385.00</span></li>
+        <li class="flex items-center justify-between px-5 py-2.5"><span class="text-muted">Recharge</span><span class="money text-chili">−₹239.00</span></li>
+        <li class="flex items-center justify-between px-5 py-2.5"><span class="text-muted">Xerox, snacks, misc</span><span class="money text-chili">−₹361.00</span></li>
+      </ul>
+      <div class="border-t border-ink-700 bg-ink-900/40 px-5 py-4">
+        <p class="text-xs text-muted">Blocked into Gullak instead</p>
+        <p class="money mt-1 text-2xl font-semibold text-mint">₹1,145.00</p>
+        <div class="tape mt-3">
+          <span class="bg-mint" style="width:64%"></span>
+          <span class="bg-marigold" style="width:26%"></span>
+        </div>
+        <p class="mt-2 text-xs text-muted">
+          <span class="text-mint">Blocked</span> ·
+          <span class="text-marigold">Promised to goals</span> ·
+          <span>Still spendable</span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-16 grid gap-4 sm:grid-cols-3">
+    <div class="card">
+      <p class="eyebrow">Friction where it protects</p>
+      <h2 class="mt-2 text-lg font-bold">Money-blocking</h2>
+      <p class="mt-2 text-sm text-muted">
+        Blocked money moves into its own ledgered account. Taking it back is an
+        emergency unblock you have to mean, and it shows up in your history.
+      </p>
+    </div>
+    <div class="card">
+      <p class="eyebrow">Something to aim at</p>
+      <h2 class="mt-2 text-lg font-bold">Goals and streaks</h2>
+      <p class="mt-2 text-sm text-muted">
+        Promise slices of your Gullak to what you are actually saving for, and
+        keep a daily check-in going. A smart split can spread a deposit by urgency.
+      </p>
+    </div>
+    <div class="card">
+      <p class="eyebrow">Money between friends</p>
+      <h2 class="mt-2 text-lg font-bold">Shared and splits</h2>
+      <p class="mt-2 text-sm text-muted">
+        Save together with aggregate-only privacy, or split a bill and settle it
+        over a UPI link. Every rupee traces back to the expense that created it.
+      </p>
+    </div>
+  </section>
+
+  <footer class="mt-16 border-t border-ink-700 py-8 text-xs text-muted">
+    <p>Gullak keeps balances as exact rupees and records every movement as a ledger entry.</p>
+    <p class="mt-1">No real payment gateway is connected — UPI links hand off to your own UPI app, and payment confirmation is manual.</p>
+  </footer>
+</div>
+{% endblock %}

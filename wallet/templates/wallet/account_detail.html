@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}{{ account.name }} — Gullak{% endblock %}
+{% block page_title %}{{ account.name }}{% endblock %}
+{% block header_left %}<a href="{% url 'wallet:account_list' %}" class="btn-ghost btn-sm -ml-2" aria-label="Back to accounts">←</a>{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <section class="card">
+    <p class="eyebrow">{{ account.get_category_display }}{% if account.account_type %} · {{ account.account_type }}{% endif %}</p>
+
+    {% if account.is_gullak %}
+      <p class="money mt-1 text-4xl font-semibold">{{ summary.total|rupees }}</p>
+      <div class="tape mt-4">
+        <span class="bg-marigold" style="width:{{ summary.allocated|percent_of:summary.total }}%"></span>
+        <span class="bg-mint" style="width:{{ summary.unallocated|percent_of:summary.total }}%"></span>
+      </div>
+      <p class="mt-2 text-xs text-muted">
+        {{ summary.allocated|rupees }} promised to goals · {{ summary.unallocated|rupees }} unallocated
+      </p>
+      <div class="mt-5 flex flex-wrap gap-2">
+        <button type="button" class="btn-primary" data-toggle-target="block-panel" aria-expanded="false">Block money</button>
+        <button type="button" class="btn-secondary" data-toggle-target="unblock-panel" aria-expanded="false">Emergency unblock</button>
+      </div>
+
+      <div id="block-panel" hidden class="mt-4 rounded-xl border border-ink-600 bg-ink-900/50 p-4">
+        <form method="post" action="{% url 'wallet:gullak_block' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          {% for field in block_form %}{% include 'partials/_field.html' %}{% endfor %}
+          <button type="submit" class="btn-primary w-full">Block it</button>
+        </form>
+      </div>
+      <div id="unblock-panel" hidden class="mt-4 rounded-xl border border-chili/30 bg-chili/5 p-4">
+        <form method="post" action="{% url 'wallet:gullak_unblock' %}" data-confirm="Unblock this money out of your Gullak?">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          {% for field in unblock_form %}{% include 'partials/_field.html' %}{% endfor %}
+          <button type="submit" class="btn-danger w-full">Unblock</button>
+        </form>
+      </div>
+      <p class="mt-4 text-xs text-muted">
+        The Gullak is a real account with its own history. It has no direct income or expenses —
+        money only arrives by being blocked, and only leaves by being unblocked.
+      </p>
+
+    {% elif account.is_block_capable %}
+      <p class="money mt-1 text-4xl font-semibold">{{ account.unblock_balance|rupees }}</p>
+      <p class="mt-1 text-sm text-muted">spendable{% if account.block_balance %} · {{ account.block_balance|rupees }} held in this account{% endif %}</p>
+      <div class="mt-5 flex flex-wrap gap-2">
+        <button type="button" class="btn-primary" data-toggle-target="block-panel" aria-expanded="false">Block into Gullak</button>
+        <a href="{% url 'wallet:transaction_add' %}" class="btn-secondary">Add transaction</a>
+      </div>
+      <div id="block-panel" hidden class="mt-4 rounded-xl border border-ink-600 bg-ink-900/50 p-4">
+        <form method="post" action="{% url 'wallet:gullak_block' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          {% for field in block_form %}{% include 'partials/_field.html' %}{% endfor %}
+          <button type="submit" class="btn-primary w-full">Block it</button>
+        </form>
+      </div>
+
+    {% elif account.category == 'revenue_generation' %}
+      <p class="money mt-1 text-4xl font-semibold">{{ account.current_value|rupees }}</p>
+      <p class="mt-1 text-sm text-muted">
+        {{ account.principal|rupees }} put in{% if account.maturity_date %} · matures {{ account.maturity_date|date:'j M Y' }}{% endif %}
+      </p>
+
+    {% else %}
+      <p class="money mt-1 text-4xl font-semibold text-chili">{{ account.amount_owed|rupees }}</p>
+      <p class="mt-1 text-sm text-muted">
+        owed{% if account.credit_limit %} · limit {{ account.credit_limit|rupees }}{% endif %}{% if account.due_date %} · due {{ account.due_date|date:'j M Y' }}{% endif %}
+      </p>
+    {% endif %}
+  </section>
+
+  {% if not account.is_gullak %}
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'wallet:account_edit' account.pk %}" class="btn-secondary btn-sm">Edit account</a>
+      <form method="post" action="{% url 'wallet:account_archive' account.pk %}"
+            data-confirm="Archive {{ account.name }}? Its transactions stay in your history.">
+        {% csrf_token %}
+        <button type="submit" class="btn-danger btn-sm">Archive</button>
+      </form>
+    </div>
+  {% endif %}
+
+  <section>
+    <h2 class="mb-3 font-display text-lg font-bold">
+      {% if account.is_gullak %}Block and unblock history{% else %}Activity{% endif %}
+    </h2>
+    {% if transactions %}
+      <div class="card-tight">
+        {% for txn in transactions %}
+          <div class="table-row">
+            <div class="min-w-0">
+              <p class="truncate text-sm">{{ txn.note|default:txn.get_type_display }}</p>
+              <p class="text-xs text-muted">{{ txn.get_type_display }} · {{ txn.timestamp|date:'j M Y, g:i a' }}</p>
+            </div>
+            <p class="money text-sm {{ txn.type|direction_class }}">{{ txn.type|direction_sign }}{{ txn.amount|rupees }}</p>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card text-sm text-muted">Nothing recorded on this account yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

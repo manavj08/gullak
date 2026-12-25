@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}{{ account.name }} — Gullak{% endblock %}
+{% block page_title %}{{ account.name }}{% endblock %}
+{% block header_left %}<a href="{% url 'social:shared_account_list' %}" class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <section class="card">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p class="eyebrow">{% if is_group %}Group account{% else %}Shared with one person{% endif %}</p>
+        <p class="money mt-1 text-3xl font-semibold">{{ pooled_total|rupees }}</p>
+        <p class="text-sm text-muted">pooled between {{ members|length }} {% if members|length == 1 %}member{% else %}members{% endif %}</p>
+      </div>
+      {% if is_admin %}<span class="chip chip-active">You are admin</span>{% endif %}
+    </div>
+
+    {% if occasion %}
+      <div class="mt-4 rounded-xl border border-ink-600 bg-ink-900/40 px-4 py-3">
+        <p class="text-sm font-medium">{{ occasion.name }}</p>
+        {% if occasion.occasion_date %}
+          <p class="text-xs text-muted">
+            {{ occasion.occasion_date|date:'j M Y' }}{% if occasion.reminder_enabled %} · reminders on{% endif %}
+          </p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+      <div class="rounded-xl border border-ink-600 px-4 py-3">
+        <p class="text-xs text-muted">You put in</p>
+        <p class="money mt-0.5">{{ own_contribution|rupees }}</p>
+      </div>
+      <div class="rounded-xl border border-ink-600 px-4 py-3">
+        <p class="text-xs text-muted">Everyone else, combined</p>
+        <p class="money mt-0.5">{{ others_aggregate|rupees }}</p>
+      </div>
+    </div>
+    <p class="mt-2 text-xs text-muted">
+      Individual contributions are never itemised for anyone but their owner. Even the admin
+      only sees the combined figure.
+    </p>
+
+    <div class="mt-5 flex flex-wrap gap-2">
+      <button type="button" class="btn-primary" data-toggle-target="contribute-panel" aria-expanded="false">Put money in</button>
+      <button type="button" class="btn-secondary" data-toggle-target="unblock-panel" aria-expanded="false">Take back your share</button>
+      {% if is_group %}
+        <a href="{% url 'expenses:group_expenses' account.pk %}" class="btn-ghost">Split expenses</a>
+        <a href="{% url 'expenses:settlements' account.pk %}" class="btn-ghost">Who owes whom</a>
+      {% endif %}
+    </div>
+
+    <div id="contribute-panel" hidden class="mt-4 rounded-xl border border-ink-600 bg-ink-900/50 p-4">
+      <form method="post" action="{% url 'social:shared_contribute' account.pk %}">
+        {% csrf_token %}
+        {% for field in contribute_form %}{% include 'partials/_field.html' %}{% endfor %}
+        <button type="submit" class="btn-primary w-full">Contribute</button>
+      </form>
+    </div>
+
+    <div id="unblock-panel" hidden class="mt-4 rounded-xl border border-chili/30 bg-chili/5 p-4">
+      <p class="mb-3 text-sm text-muted">
+        You can only take back what you yourself put in — at most {{ own_contribution|rupees }}.
+        No one else's money is reachable, and no approval is needed for your own.
+      </p>
+      <form method="post" action="{% url 'social:shared_emergency_unblock' account.pk %}"
+            data-confirm="Take your own contribution back out of this account?">
+        {% csrf_token %}
+        {% for field in unblock_form %}{% include 'partials/_field.html' %}{% endfor %}
+        <button type="submit" class="btn-danger w-full">Take it back</button>
+      </form>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="mb-3 font-display text-lg font-bold">Common goals</h2>
+    {% if common_goals %}
+      <div class="space-y-3">
+        {% for goal in common_goals %}
+          <a href="{% url 'goals:shared_detail' goal.pk %}" class="card block hover:border-ink-600">
+            <div class="flex items-start justify-between gap-3">
+              <p class="min-w-0 truncate font-semibold">{{ goal.name }}</p>
+              <p class="money shrink-0 text-sm text-muted">{{ goal.allocated_amount|rupees }} / {{ goal.target_amount|rupees }}</p>
+            </div>
+            <div class="tape mt-3"><span class="{% if goal.is_achieved %}bg-mint{% else %}bg-marigold{% endif %}" style="width:{{ goal.progress_percent }}%"></span></div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card text-sm text-muted">
+        No common goal yet. Create one from <a href="{% url 'goals:list' %}" class="link">Goals</a> and pick this
+        account as what funds it.
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2 class="text-lg font-bold">Members</h2>
+    <div class="mt-3 space-y-2">
+      {% for member in members %}
+        <div class="flex items-center gap-3">
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink-700 text-xs font-semibold">{{ member.user|initials }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm">
+              {{ member.user|display_name }}{% if member.user_id == request.user.id %} <span class="text-muted">(you)</span>{% endif %}
+            </p>
+            <p class="text-xs text-muted">@{{ member.user.username }}{% if member.role == 'admin' %} · admin{% endif %}</p>
+          </div>
+          {% if is_admin and member.user_id != request.user.id %}
+            <div class="flex gap-1">
+              <form method="post" action="{% url 'social:request_admin_transfer' account.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="target_username" value="{{ member.user.username }}">
+                <button type="submit" class="btn-ghost btn-sm">Make admin</button>
+              </form>
+              <form method="post" action="{% url 'social:remove_member' account.pk %}"
+                    data-confirm="Remove {{ member.user.username }}? What they already put in stays in the pool.">
+                {% csrf_token %}
+                <input type="hidden" name="username" value="{{ member.user.username }}">
+                <button type="submit" class="btn-ghost btn-sm text-chili">Remove</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if pending_invites %}
+      <div class="divider my-4"></div>
+      <p class="eyebrow mb-2">Invited, not yet joined</p>
+      <div class="flex flex-wrap gap-2">
+        {% for invite in pending_invites %}<span class="chip">@{{ invite.invited_user.username }}</span>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="divider my-4"></div>
+    <form method="post" action="{% url 'social:send_invite' account.pk %}">
+      {% csrf_token %}
+      {% include 'partials/_field.html' with field=invite_form.invited_username %}
+      <p id="username-status"></p>
+      <button type="submit" class="btn-secondary mt-3">Send invite</button>
+    </form>
+  </section>
+
+  <form method="post" action="{% url 'social:leave_account' account.pk %}"
+        data-confirm="Leave {{ account.name }}? What you already contributed stays in the pool.">
+    {% csrf_token %}
+    <button type="submit" class="btn-danger">Leave this account</button>
+  </form>
+</div>
+{% endblock %}

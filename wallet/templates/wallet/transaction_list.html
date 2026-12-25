@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Transactions — Gullak{% endblock %}
+{% block page_title %}Transactions{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <form method="get" class="card grid gap-3 sm:grid-cols-4">
+    <div class="sm:col-span-2">
+      <label class="form-label" for="q">Search</label>
+      <input class="form-input" type="search" id="q" name="q" value="{{ search }}" placeholder="note or account">
+    </div>
+    <div>
+      <label class="form-label" for="{{ filter_form.type.id_for_label }}">Type</label>
+      {{ filter_form.type }}
+    </div>
+    <div>
+      <label class="form-label" for="{{ filter_form.category.id_for_label }}">Category</label>
+      {{ filter_form.category }}
+    </div>
+    <div class="sm:col-span-2">
+      <label class="form-label" for="{{ filter_form.account.id_for_label }}">Account</label>
+      {{ filter_form.account }}
+    </div>
+    <div class="flex items-end gap-2 sm:col-span-2">
+      <button type="submit" class="btn-secondary">Apply</button>
+      <a href="{% url 'wallet:transaction_list' %}" class="btn-ghost">Clear</a>
+      <a href="{% url 'wallet:transaction_export' %}{% if querystring %}?{{ querystring }}{% endif %}" class="btn-ghost ml-auto">Export CSV</a>
+    </div>
+  </form>
+
+  {% if page_obj.object_list %}
+    <div class="card-tight">
+      {% for txn in page_obj %}
+        <div class="table-row">
+          <div class="min-w-0">
+            <p class="truncate text-sm">{{ txn.note|default:txn.get_category_display }}</p>
+            <p class="text-xs text-muted">
+              {{ txn.get_type_display }} · {{ txn.account.name }} · {{ txn.timestamp|date:'j M Y' }}
+              {% if txn.settled %}· <span class="text-mint">settled</span>{% endif %}
+            </p>
+          </div>
+          <div class="flex shrink-0 items-center gap-3">
+            <p class="money text-sm {{ txn.type|direction_class }}">{{ txn.type|direction_sign }}{{ txn.amount|rupees }}</p>
+            {% if txn.type == 'lend' or txn.type == 'borrow' %}
+              <form method="post" action="{% url 'wallet:transaction_settle' txn.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="btn-ghost btn-sm">{% if txn.settled %}Unsettle{% else %}Settle{% endif %}</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <div class="flex items-center justify-between text-sm">
+        {% if page_obj.has_previous %}
+          <a class="btn-secondary btn-sm" href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">Newer</a>
+        {% else %}<span></span>{% endif %}
+        <span class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn-secondary btn-sm" href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">Older</a>
+        {% else %}<span></span>{% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="card text-center">
+      <p class="font-semibold">Nothing here</p>
+      <p class="mt-1 text-sm text-muted">No transaction matches this view.</p>
+      <a href="{% url 'wallet:transaction_add' %}" class="btn-primary mt-4">Add a transaction</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

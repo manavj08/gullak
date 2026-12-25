@@ -1,0 +1,20 @@
+{% extends 'public.html' %}
+{% block title %}Sign in — Gullak{% endblock %}
+{% block content %}
+  <h1 class="font-display text-3xl font-bold">Welcome back</h1>
+  <p class="mt-2 text-sm text-muted">Sign in with the email or phone you registered with.</p>
+
+  <form method="post" class="mt-7 card">
+    {% csrf_token %}
+    {% include 'partials/_form_errors.html' %}
+    {% for field in form %}{% include 'partials/_field.html' %}{% endfor %}
+    <button type="submit" class="btn-primary w-full py-3">Sign in</button>
+    <p class="mt-4 text-center text-sm text-muted">
+      <a href="{% url 'accounts:password_reset' %}" class="link">Forgot your password?</a>
+    </p>
+  </form>
+
+  <p class="mt-6 text-center text-sm text-muted">
+    New here? <a href="{% url 'accounts:register' %}" class="link">Create an account</a>
+  </p>
+{% endblock %}

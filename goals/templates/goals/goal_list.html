@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Goals — Gullak{% endblock %}
+{% block page_title %}Goals{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <div class="card flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="eyebrow">Unallocated in your Gullak</p>
+      <p class="money mt-1 text-2xl font-semibold text-mint">{{ unallocated|rupees }}</p>
+      <p class="mt-1 text-xs text-muted">This is the most you can promise to personal goals right now.</p>
+    </div>
+    <a href="{% url 'goals:split_suggestion' %}" class="btn-secondary">Split a deposit</a>
+  </div>
+
+  <section>
+    <h2 class="mb-3 font-display text-lg font-bold">Your goals</h2>
+    {% if personal_goals %}
+      <div class="space-y-3">
+        {% for goal in personal_goals %}
+          <div class="card">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="truncate font-semibold">{{ goal.name }}</p>
+                <p class="text-xs text-muted">
+                  {% if goal.deadline %}by {{ goal.deadline|date:'j M Y' }}{% else %}no deadline{% endif %}
+                  {% if goal.is_achieved %}· <span class="text-mint">reached</span>{% endif %}
+                </p>
+              </div>
+              <p class="money shrink-0 text-sm text-muted">{{ goal.allocated_amount|rupees }} / {{ goal.target_amount|rupees }}</p>
+            </div>
+
+            <div class="tape mt-3"><span class="{% if goal.is_achieved %}bg-mint{% else %}bg-marigold{% endif %}" style="width:{{ goal.progress_percent }}%"></span></div>
+
+            <div class="mt-4 flex flex-wrap items-end gap-2">
+              <form method="post" action="{% url 'goals:add_funds' goal.pk %}" class="flex flex-1 items-end gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <div class="min-w-0 flex-1">
+                  <label class="form-label" for="add-{{ goal.pk }}">Add to this goal</label>
+                  <input class="form-input" type="number" step="0.01" min="0.01" id="add-{{ goal.pk }}" name="add_amount" placeholder="0.00">
+                </div>
+                <button type="submit" class="btn-primary">Add</button>
+              </form>
+              <form method="post" action="{% url 'goals:delete' goal.pk %}"
+                    data-confirm="Remove {{ goal.name }}? The money it holds becomes unallocated again.">
+                {% csrf_token %}
+                <button type="submit" class="btn-ghost">Remove</button>
+              </form>
+            </div>
+            {% if goal.item_link %}
+              <p class="mt-3 text-xs"><a href="{{ goal.item_link }}" class="link" rel="noopener noreferrer" target="_blank">What you are saving for</a></p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card text-sm text-muted">No goals yet. Name one below and start pointing money at it.</div>
+    {% endif %}
+  </section>
+
+  {% if common_goals %}
+    <section>
+      <h2 class="mb-3 font-display text-lg font-bold">Common goals</h2>
+      <div class="space-y-3">
+        {% for goal in common_goals %}
+          <a href="{% url 'goals:shared_detail' goal.pk %}" class="card block hover:border-ink-600">
+            <div class="flex items-start justify-between gap-3">
+              <p class="truncate font-semibold">{{ goal.name }}</p>
+              <p class="money shrink-0 text-sm text-muted">{{ goal.allocated_amount|rupees }} / {{ goal.target_amount|rupees }}</p>
+            </div>
+            <div class="tape mt-3"><span class="bg-marigold" style="width:{{ goal.progress_percent }}%"></span></div>
+            <p class="mt-2 text-xs text-muted">Funded from a shared account, never from your own Gullak.</p>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2 class="mb-4 font-display text-lg font-bold">New goal</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% include 'partials/_form_errors.html' %}
+      {% for field in form %}{% include 'partials/_field.html' %}{% endfor %}
+      <button type="submit" class="btn-primary">Create goal</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

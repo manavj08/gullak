@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Settle up — {{ account.name }}{% endblock %}
+{% block page_title %}Settle up{% endblock %}
+{% block header_left %}<a href="{% url 'expenses:group_expenses' account.pk %}" class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <div class="card flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="font-display text-lg font-bold">Fewest payments</h2>
+      <p class="mt-1 text-sm text-muted">Recalculating replaces pending payments and leaves confirmed ones alone.</p>
+    </div>
+    <form method="post" action="{% url 'expenses:generate_settlements' account.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-primary">Work it out</button>
+    </form>
+  </div>
+
+  {% if settlements %}
+    <div class="space-y-3">
+      {% for settlement in settlements %}
+        <div class="card {% if settlement.status == 'paid' %}opacity-70{% endif %}">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm">
+                <span class="font-medium">{{ settlement.payer|display_name }}</span>
+                <span class="text-muted">pays</span>
+                <span class="font-medium">{{ settlement.payee|display_name }}</span>
+              </p>
+              <p class="text-xs text-muted">
+                {% if settlement.status == 'paid' %}Confirmed {{ settlement.paid_at|date:'j M Y' }}{% else %}Pending{% endif %}
+              </p>
+            </div>
+            <p class="money shrink-0 font-semibold">{{ settlement.amount|rupees }}</p>
+          </div>
+
+          {% if settlement.status != 'paid' %}
+            <div class="mt-4 flex flex-wrap gap-2">
+              {% if settlement.payer_id == request.user.id %}
+                {% if settlement.upi_link %}
+                  <a href="{{ settlement.upi_link }}" class="btn-primary btn-sm">Pay over UPI</a>
+                {% else %}
+                  <span class="text-xs text-muted">{{ settlement.payee|display_name }} has not added a UPI ID yet.</span>
+                {% endif %}
+              {% endif %}
+              {% if settlement.payee_id == request.user.id %}
+                <form method="post" action="{% url 'expenses:mark_paid' account.pk settlement.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn-secondary btn-sm">I received this</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <p class="text-xs text-muted">
+      Gullak never moves money. A UPI link opens your own UPI app, and only the person owed can
+      confirm they received it.
+    </p>
+  {% else %}
+    <div class="card text-center">
+      <p class="font-semibold">Nothing to settle</p>
+      <p class="mt-1 text-sm text-muted">Log some expenses, then work out who owes whom.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

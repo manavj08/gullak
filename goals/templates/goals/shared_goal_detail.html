@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}{{ goal.name }} — Gullak{% endblock %}
+{% block page_title %}{{ goal.name }}{% endblock %}
+{% block header_left %}
+  <a href="{% if account %}{% url 'social:shared_account_detail' account.pk %}{% else %}{% url 'goals:list' %}{% endif %}"
+     class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg space-y-5">
+
+  <section class="card">
+    <p class="eyebrow">Common goal{% if account %} · {{ account.name }}{% endif %}</p>
+    <p class="money mt-1 text-3xl font-semibold">{{ goal.allocated_amount|rupees }}</p>
+    <p class="text-sm text-muted">of {{ goal.target_amount|rupees }} · {{ remaining|rupees }} to go</p>
+    <div class="tape mt-4"><span class="{% if goal.is_achieved %}bg-mint{% else %}bg-marigold{% endif %}" style="width:{{ goal.progress_percent }}%"></span></div>
+    {% if goal.deadline %}<p class="mt-2 text-xs text-muted">Wanted by {{ goal.deadline|date:'j M Y' }}</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2 class="text-base font-bold">Who put in what</h2>
+    <div class="mt-3 space-y-2 text-sm">
+      <div class="flex items-center justify-between">
+        <span>You</span>
+        <span class="money">{{ own_contribution|rupees }}</span>
+      </div>
+      <div class="flex items-center justify-between">
+        <span class="text-muted">Everyone else, combined</span>
+        <span class="money text-muted">{{ others_aggregate|rupees }}</span>
+      </div>
+    </div>
+    <p class="mt-3 text-xs text-muted">
+      Individual contributions from other members are never shown — not to you, not to an admin.
+      Only the combined figure exists outside your own row.
+    </p>
+  </section>
+
+  <form method="post" action="{% url 'goals:add_funds' goal.pk %}" class="card">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <h2 class="mb-3 text-base font-bold">Put money in</h2>
+    {% include 'partials/_field.html' with field=add_funds_form.add_amount %}
+    <button type="submit" class="btn-primary w-full">Add to this goal</button>
+    <p class="mt-3 text-xs text-muted">This draws on the shared account's pool, never on your personal Gullak.</p>
+  </form>
+</div>
+{% endblock %}

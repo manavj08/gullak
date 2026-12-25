@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}New split group — Gullak{% endblock %}
+{% block page_title %}New split group{% endblock %}
+{% block header_left %}<a href="{% url 'splits:group_list' %}" class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>{% endblock %}
+
+{% block content %}
+<form method="post" class="card mx-auto max-w-lg">
+  {% csrf_token %}
+  {% include 'partials/_form_errors.html' %}
+  {% include 'partials/_field.html' with field=form.name %}
+
+  <div class="field">
+    <span class="form-label">{{ form.settlement_mode.label }}</span>
+    <div class="space-y-2">
+      {% for radio in form.settlement_mode %}
+        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-ink-600 px-4 py-3 text-sm has-[:checked]:border-marigold has-[:checked]:bg-marigold-soft">
+          <input type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}" class="mt-0.5 accent-marigold"
+                 {% if radio.data.selected %}checked{% endif %}>
+          <span>
+            {{ radio.choice_label }}
+            <span class="mt-0.5 block text-xs text-muted">
+              {% if radio.data.value == 'global' %}Fewest payments overall — a debt can route through a third person.
+              {% else %}Direct balances only — you pay exactly the people you owe.{% endif %}
+            </span>
+          </span>
+        </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% include 'partials/_field.html' with field=form.usernames %}
+  <button type="submit" class="btn-primary w-full">Create group</button>
+</form>
+{% endblock %}

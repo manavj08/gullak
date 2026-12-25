@@ -1,0 +1,17 @@
+{% extends 'public.html' %}
+{% block title %}Create your Gullak{% endblock %}
+{% block content %}
+  <h1 class="font-display text-3xl font-bold">Open your Gullak</h1>
+  <p class="mt-2 text-sm text-muted">Your Gullak account is created for you the moment you sign up.</p>
+
+  <form method="post" class="mt-7 card">
+    {% csrf_token %}
+    {% include 'partials/_form_errors.html' %}
+    {% for field in form %}{% include 'partials/_field.html' %}{% endfor %}
+    <button type="submit" class="btn-primary w-full py-3">Create account</button>
+  </form>
+
+  <p class="mt-6 text-center text-sm text-muted">
+    Already have one? <a href="{% url 'accounts:login' %}" class="link">Sign in</a>
+  </p>
+{% endblock %}

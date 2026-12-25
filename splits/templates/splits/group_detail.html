@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}{{ group.name }} — Gullak{% endblock %}
+{% block page_title %}{{ group.name }}{% endblock %}
+{% block header_left %}<a href="{% url 'splits:group_list' %}" class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <section class="card">
+    <p class="eyebrow">Where you stand</p>
+    {% if your_balance > 0 %}
+      <p class="money mt-1 text-3xl font-semibold text-mint">+{{ your_balance|rupees }}</p>
+      <p class="text-sm text-muted">owed to you across this group</p>
+    {% elif your_balance < 0 %}
+      <p class="money mt-1 text-3xl font-semibold text-chili">{{ your_balance|rupees }}</p>
+      <p class="text-sm text-muted">you owe across this group</p>
+    {% else %}
+      <p class="money mt-1 text-3xl font-semibold">₹0.00</p>
+      <p class="text-sm text-muted">all square</p>
+    {% endif %}
+
+    <div class="mt-5 flex flex-wrap gap-2">
+      <a href="{% url 'splits:expense_add' group.pk %}" class="btn-primary">Add expense</a>
+      <a href="{% url 'splits:settlements' group.pk %}" class="btn-secondary">Settle up</a>
+      <button type="button" class="btn-ghost" data-toggle-target="calculation-panel" aria-expanded="false">Show calculation</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="text-lg font-bold">Members</h2>
+    <div class="mt-3 space-y-2">
+      {% for row in member_rows %}
+        <div class="flex items-center gap-3">
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink-700 text-xs font-semibold">{{ row.user|initials }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm">
+              {{ row.user|display_name }}{% if row.is_you %} <span class="text-muted">(you)</span>{% endif %}
+              {% if row.membership.role == 'admin' %}<span class="text-xs text-muted">· creator</span>{% endif %}
+            </p>
+            <p class="text-xs text-muted">paid {{ row.paid|rupees }} · share {{ row.share|rupees }}</p>
+          </div>
+          <p class="money shrink-0 text-sm {% if row.balance > 0 %}text-mint{% elif row.balance < 0 %}text-chili{% else %}text-muted{% endif %}">
+            {% if row.balance > 0 %}+{% endif %}{{ row.balance|rupees }}
+          </p>
+          {% if is_creator and not row.is_you %}
+            <form method="post" action="{% url 'splits:remove_member' group.pk row.user.id %}"
+                  data-confirm="Remove {{ row.user.username }} from this group?">
+              {% csrf_token %}
+              <button type="submit" class="btn-ghost btn-sm text-chili">×</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="divider my-4"></div>
+    <form method="post" action="{% url 'splits:add_member' group.pk %}" class="flex items-end gap-2">
+      {% csrf_token %}
+      <div class="min-w-0 flex-1">
+        {% include 'partials/_field.html' with field=add_member_form.username %}
+      </div>
+      <button type="submit" class="btn-secondary mb-4">Add</button>
+    </form>
+
+    {% if is_creator %}
+      <form method="post" action="{% url 'splits:update_settlement_mode' group.pk %}">
+        {% csrf_token %}
+        <label class="form-label" for="settlement-mode">Settlement mode</label>
+        <div class="flex gap-2">
+          <select class="form-select" id="settlement-mode" name="settlement_mode">
+            {% for value, label in settlement_modes %}
+              <option value="{{ value }}" {% if group.settlement_mode == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn-secondary">Save</button>
+        </div>
+      </form>
+    {% else %}
+      <p class="text-xs text-muted">Settlement mode: {{ group.get_settlement_mode_display }}. Only the creator can change it.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2 class="mb-3 font-display text-lg font-bold">Expenses</h2>
+    {% if expenses %}
+      <div class="space-y-3">
+        {% for expense in expenses %}
+          <div class="card">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="truncate font-medium">{{ expense.description }}</p>
+                <p class="text-xs text-muted">
+                  {{ expense.paid_by|display_name }} paid · {{ expense.expense_date|date:'j M Y' }} ·
+                  {{ expense.get_split_type_display }}
+                </p>
+              </div>
+              <p class="money shrink-0 text-sm">{{ expense.amount|rupees }}</p>
+            </div>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              {% for share in expense.shares.all %}
+                <span class="chip">
+                  {{ share.user|display_name }} {{ share.share_amount|rupees }}{% if share.percentage %} · {{ share.percentage }}%{% endif %}
+                </span>
+              {% endfor %}
+            </div>
+            {% if expense.created_by_id == request.user.id or expense.paid_by_id == request.user.id %}
+              <form method="post" action="{% url 'splits:expense_delete' group.pk expense.pk %}"
+                    class="mt-3" data-confirm="Remove this expense?">
+                {% csrf_token %}
+                <button type="submit" class="btn-ghost btn-sm text-chili">Remove</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card text-sm text-muted">
+        No expenses yet. <a href="{% url 'splits:expense_add' group.pk %}" class="link">Add the first one</a>.
+      </div>
+    {% endif %}
+  </section>
+
+  <section id="calculation-panel" hidden class="card">
+    <h2 class="text-lg font-bold">How the numbers were reached</h2>
+    <div class="mt-4 space-y-4">
+      {% for entry in calculation %}
+        <div class="rounded-xl border border-ink-600 p-4 text-sm">
+          <p class="font-medium">{{ entry.description }} <span class="money">₹{{ entry.amount }}</span></p>
+          <p class="mt-1 text-xs text-muted">{{ entry.paid_by }} paid the whole amount</p>
+          <ul class="mt-2 space-y-1 text-xs text-muted">
+            {% for share in entry.shares %}<li>{{ share.user }} share ₹{{ share.amount }}</li>{% endfor %}
+          </ul>
+          {% if entry.debts %}
+            <ul class="mt-2 space-y-1 text-xs">
+              {% for debt in entry.debts %}<li>{{ debt.from }} owes {{ debt.to }} <span class="money">₹{{ debt.amount }}</span></li>{% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="text-sm text-muted">Nothing to explain yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

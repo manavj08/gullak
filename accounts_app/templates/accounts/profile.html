@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Profile — Gullak{% endblock %}
+{% block page_title %}Profile{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <div class="card flex items-center gap-4">
+    <span class="grid h-14 w-14 place-items-center rounded-2xl bg-marigold-soft font-display text-xl font-bold text-marigold">
+      {{ request.user|initials }}
+    </span>
+    <div class="min-w-0">
+      <p class="truncate font-display text-xl font-bold">{{ request.user|display_name }}</p>
+      <p class="truncate text-sm text-muted">{{ request.user.email }}</p>
+      <p class="text-xs text-muted">@{{ request.user.username }}</p>
+    </div>
+  </div>
+
+  <form method="post" class="card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="profile">
+    <h2 class="mb-4 text-lg font-bold">Your details</h2>
+    {% include 'partials/_form_errors.html' with form=profile_form %}
+    {% for field in profile_form %}{% include 'partials/_field.html' %}{% endfor %}
+    <button type="submit" class="btn-primary">Save details</button>
+  </form>
+
+  <form method="post" class="card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="password">
+    <h2 class="mb-4 text-lg font-bold">Change password</h2>
+    {% include 'partials/_form_errors.html' with form=password_form %}
+    {% for field in password_form %}{% include 'partials/_field.html' %}{% endfor %}
+    <button type="submit" class="btn-secondary">Change password</button>
+  </form>
+
+  <form method="post" class="card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="mpin">
+    <h2 class="mb-1 text-lg font-bold">Change MPIN</h2>
+    <p class="mb-4 text-sm text-muted">Four to six digits. Used to unlock Gullak, never to sign in.</p>
+    {% include 'partials/_form_errors.html' with form=mpin_form %}
+    {% for field in mpin_form %}{% include 'partials/_field.html' %}{% endfor %}
+    <button type="submit" class="btn-secondary">Change MPIN</button>
+  </form>
+
+  <div class="card">
+    <h2 class="text-lg font-bold">Splits and payments</h2>
+    <p class="mt-2 text-sm text-muted">
+      Your UPI ID is what friends use to pay you back. Set it under
+      <a href="{% url 'splits:settings' %}" class="link">split settings</a>.
+    </p>
+  </div>
+
+  <div class="flex flex-wrap gap-3">
+    <form method="post" action="{% url 'accounts:lock_now' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-secondary">Lock now</button>
+    </form>
+    <form method="post" action="{% url 'accounts:logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-danger">Sign out</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

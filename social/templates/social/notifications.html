@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Notifications — Gullak{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+
+{% block content %}
+{% if notifications %}
+  <div class="space-y-3">
+    {% for note in notifications %}
+      <div class="card {% if note.status == 'unread' %}border-marigold/40{% endif %}">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-medium">{{ note.title }}</p>
+            {% if note.body %}<p class="mt-1 text-sm text-muted">{{ note.body }}</p>{% endif %}
+            <p class="mt-1.5 text-xs text-muted">{{ note.created_at|date:'j M Y, g:i a' }}</p>
+          </div>
+          {% if note.status == 'unread' %}<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-marigold"></span>{% endif %}
+        </div>
+
+        {% if note.actionable and note.status != 'actioned' %}
+          <div class="mt-4 flex gap-2">
+            {% if note.related_invite_id and note.related_invite.status == 'pending' %}
+              <form method="post" action="{% url 'social:respond_invite' note.related_invite_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="accept" value="true">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn-primary btn-sm">Accept</button>
+              </form>
+              <form method="post" action="{% url 'social:respond_invite' note.related_invite_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="accept" value="false">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn-ghost btn-sm">Decline</button>
+              </form>
+            {% elif note.related_admin_transfer_id and note.related_admin_transfer.status == 'pending' %}
+              <form method="post" action="{% url 'social:respond_admin_transfer' note.related_admin_transfer_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="accept" value="true">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn-primary btn-sm">Take it on</button>
+              </form>
+              <form method="post" action="{% url 'social:respond_admin_transfer' note.related_admin_transfer_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="accept" value="false">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn-ghost btn-sm">No thanks</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card text-center">
+    <p class="font-semibold">Nothing to catch up on</p>
+    <p class="mt-1 text-sm text-muted">Invites, admin handovers and goal adjustments show up here.</p>
+  </div>
+{% endif %}
+{% endblock %}

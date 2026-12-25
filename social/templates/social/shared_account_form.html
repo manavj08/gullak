@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block title %}New shared account — Gullak{% endblock %}
+{% block page_title %}New shared account{% endblock %}
+{% block header_left %}<a href="{% url 'social:shared_account_list' %}" class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg space-y-4">
+  <div class="flex gap-1 rounded-xl border border-ink-700 bg-ink-800 p-1">
+    <a href="?kind=pair" class="tab flex-1 text-center {% if kind == 'pair' %}tab-active{% endif %}">With one person</a>
+    <a href="?kind=group" class="tab flex-1 text-center {% if kind == 'group' %}tab-active{% endif %}">With a group</a>
+  </div>
+
+  {% if kind == 'group' %}
+    <form method="post" class="card">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="group">
+      <p class="mb-4 text-sm text-muted">
+        Two or more people, run by an admin. Usually pointed at one occasion, so everyone knows
+        what the pot is for.
+      </p>
+      {% include 'partials/_form_errors.html' with form=group_form %}
+      {% for field in group_form %}{% include 'partials/_field.html' %}{% endfor %}
+      <button type="submit" class="btn-primary w-full">Create group</button>
+    </form>
+  {% else %}
+    <form method="post" class="card">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="pair">
+      <p class="mb-4 text-sm text-muted">
+        Exactly two people, no admin. Equal partners — neither of you can remove the other.
+      </p>
+      {% include 'partials/_form_errors.html' with form=pair_form %}
+      {% for field in pair_form %}{% include 'partials/_field.html' %}{% endfor %}
+      <button type="submit" class="btn-primary w-full">Create account</button>
+    </form>
+  {% endif %}
+
+  <p class="text-center text-xs text-muted">You invite the others by username once it exists. Nobody joins without accepting.</p>
+</div>
+{% endblock %}

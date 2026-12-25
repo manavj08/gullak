@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Accounts — Gullak{% endblock %}
+{% block page_title %}Accounts{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <a href="{% url 'wallet:account_detail' gullak.pk %}"
+     class="card block border-marigold/30 bg-gradient-to-br from-marigold-soft to-transparent hover:border-marigold/50">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <p class="eyebrow text-marigold">Your Gullak</p>
+        <p class="money mt-1 text-3xl font-semibold">{{ summary.total|rupees }}</p>
+      </div>
+      {% include 'partials/_mark.html' with size=34 %}
+    </div>
+    <div class="tape mt-4">
+      <span class="bg-marigold" style="width:{{ summary.allocated|percent_of:summary.total }}%"></span>
+      <span class="bg-mint" style="width:{{ summary.unallocated|percent_of:summary.total }}%"></span>
+    </div>
+    <p class="mt-2 text-xs text-muted">
+      {{ summary.allocated|rupees }} promised to goals · {{ summary.unallocated|rupees }} unallocated
+    </p>
+  </a>
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex gap-1 rounded-xl border border-ink-700 bg-ink-800 p-1">
+      <a href="?layout=grid" class="tab {% if layout == 'grid' %}tab-active{% endif %}">Grid</a>
+      <a href="?layout=list" class="tab {% if layout == 'list' %}tab-active{% endif %}">List</a>
+    </div>
+    <a href="{% url 'wallet:account_create' %}" class="btn-primary btn-sm">Add account</a>
+  </div>
+
+  {% if accounts %}
+    <div class="{% if layout == 'list' %}space-y-3{% else %}grid gap-3 sm:grid-cols-2{% endif %}">
+      {% for account in accounts %}
+        <a href="{% url 'wallet:account_detail' account.pk %}" class="card block hover:border-ink-600">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="eyebrow">{{ account.get_category_display }}</p>
+              <p class="mt-1 truncate font-semibold">{{ account.name }}</p>
+              {% if account.account_type %}<p class="text-xs text-muted">{{ account.account_type }}</p>{% endif %}
+            </div>
+            {% if account.is_shared %}<span class="chip">Shared</span>{% endif %}
+          </div>
+          {% if account.is_block_capable %}
+            <p class="money mt-3 text-xl">{{ account.unblock_balance|rupees }}</p>
+            <p class="mt-1 text-xs text-muted">spendable{% if account.block_balance %} · {{ account.block_balance|rupees }} blocked{% endif %}</p>
+          {% elif account.category == 'revenue_generation' %}
+            <p class="money mt-3 text-xl">{{ account.current_value|rupees }}</p>
+            <p class="mt-1 text-xs text-muted">now · {{ account.principal|rupees }} put in</p>
+          {% else %}
+            <p class="money mt-3 text-xl text-chili">{{ account.amount_owed|rupees }}</p>
+            <p class="mt-1 text-xs text-muted">owed{% if account.due_date %} · due {{ account.due_date|date:'j M Y' }}{% endif %}</p>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card text-center">
+      <p class="font-semibold">No accounts yet</p>
+      <p class="mt-1 text-sm text-muted">Add the account your money actually sits in, then block some of it.</p>
+      <a href="{% url 'wallet:account_create' %}" class="btn-primary mt-4">Add your first account</a>
+    </div>
+  {% endif %}
+
+  {% if archived_count %}
+    <p class="text-xs text-muted">{{ archived_count }} archived account{{ archived_count|pluralize }} hidden. Their history stays in your transactions.</p>
+  {% endif %}
+</div>
+{% endblock %}

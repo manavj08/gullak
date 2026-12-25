@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Splits — Gullak{% endblock %}
+{% block page_title %}Splits{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <div class="flex items-center justify-between">
+    <h2 class="font-display text-lg font-bold">Your split groups</h2>
+    <div class="flex gap-2">
+      <a href="{% url 'splits:settings' %}" class="btn-ghost btn-sm">Settings</a>
+      <a href="{% url 'splits:group_create' %}" class="btn-primary btn-sm">New group</a>
+    </div>
+  </div>
+
+  {% if summaries %}
+    <div class="grid gap-3 sm:grid-cols-2">
+      {% for item in summaries %}
+        <a href="{% url 'splits:group_detail' item.group.pk %}" class="card block hover:border-ink-600">
+          <div class="flex items-start justify-between gap-3">
+            <p class="min-w-0 truncate font-semibold">{{ item.group.name }}</p>
+            <span class="chip shrink-0">{{ item.member_count }} people</span>
+          </div>
+          {% if item.your_balance > 0 %}
+            <p class="money mt-3 text-xl text-mint">+{{ item.your_balance|rupees }}</p>
+            <p class="mt-1 text-xs text-muted">you are owed</p>
+          {% elif item.your_balance < 0 %}
+            <p class="money mt-3 text-xl text-chili">{{ item.your_balance|rupees }}</p>
+            <p class="mt-1 text-xs text-muted">you owe</p>
+          {% else %}
+            <p class="money mt-3 text-xl text-muted">₹0.00</p>
+            <p class="mt-1 text-xs text-muted">all square</p>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card text-center">
+      <p class="font-semibold">No split groups yet</p>
+      <p class="mt-1 text-sm text-muted">
+        Split a bill with anyone — no shared savings account needed. Gullak works out the fewest
+        payments that square everyone up.
+      </p>
+      <a href="{% url 'splits:group_create' %}" class="btn-primary mt-4">Create a group</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

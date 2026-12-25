@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block title %}Add — Gullak{% endblock %}
+{% block page_title %}Add{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg" data-tabs>
+  <div class="mb-4 flex gap-1 rounded-xl border border-ink-700 bg-ink-800 p-1">
+    <button type="button" role="tab" data-tab-target="single"
+            class="tab flex-1 {% if mode != 'transfer' %}tab-active{% endif %}"
+            aria-selected="{% if mode != 'transfer' %}true{% else %}false{% endif %}">One-off</button>
+    <button type="button" role="tab" data-tab-target="transfer"
+            class="tab flex-1 {% if mode == 'transfer' %}tab-active{% endif %}"
+            aria-selected="{% if mode == 'transfer' %}true{% else %}false{% endif %}">Transfer</button>
+  </div>
+
+  <div data-tab-panel="single" {% if mode == 'transfer' %}hidden{% endif %}>
+    <form method="post" class="card">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="single">
+      {% include 'partials/_form_errors.html' %}
+
+      <div class="field">
+        <span class="form-label">Type</span>
+        <div class="grid grid-cols-4 gap-2">
+          {% for radio in form.type %}
+            <label class="cursor-pointer rounded-xl border border-ink-600 px-2 py-2.5 text-center text-sm has-[:checked]:border-marigold has-[:checked]:bg-marigold-soft has-[:checked]:text-marigold">
+              <input type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}" class="sr-only"
+                     {% if radio.data.selected %}checked{% endif %}>
+              {{ radio.choice_label }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% include 'partials/_field.html' with field=form.amount %}
+      {% include 'partials/_field.html' with field=form.account %}
+      {% include 'partials/_field.html' with field=form.category %}
+      {% include 'partials/_field.html' with field=form.note %}
+      {{ form.client_request_id }}
+
+      <button type="submit" class="btn-primary w-full py-3">Record it</button>
+      <p class="mt-3 text-center text-xs text-muted">Money in and out of your Gullak is blocked or unblocked, never recorded here.</p>
+    </form>
+  </div>
+
+  <div data-tab-panel="transfer" {% if mode != 'transfer' %}hidden{% endif %}>
+    <form method="post" class="card">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="transfer">
+      {% include 'partials/_form_errors.html' with form=transfer_form %}
+      {% include 'partials/_field.html' with field=transfer_form.from_account %}
+      {% include 'partials/_field.html' with field=transfer_form.to_account %}
+      {% include 'partials/_field.html' with field=transfer_form.amount %}
+      {% include 'partials/_field.html' with field=transfer_form.note %}
+      {{ transfer_form.client_request_id }}
+      <button type="submit" class="btn-primary w-full py-3">Move it</button>
+      <p class="mt-3 text-center text-xs text-muted">Both sides are recorded, so your net worth does not move.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

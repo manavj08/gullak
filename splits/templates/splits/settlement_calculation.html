@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load gullak %}
+
+{% block title %}Calculation — {{ group.name }}{% endblock %}
+{% block page_title %}Show calculation{% endblock %}
+{% block header_left %}<a href="{% url 'splits:settlements' group.pk %}" class="btn-ghost btn-sm -ml-2" aria-label="Back">←</a>{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg space-y-5">
+
+  <div class="card">
+    <p class="text-sm">
+      <span class="font-medium">{{ settlement.payer|display_name }}</span>
+      <span class="text-muted">pays</span>
+      <span class="font-medium">{{ settlement.payee|display_name }}</span>
+    </p>
+    <p class="money mt-1 text-2xl font-semibold">{{ settlement.amount|rupees }}</p>
+    <p class="mt-2 text-sm text-muted">{{ explanation.note }}</p>
+  </div>
+
+  {% if explanation.mode == 'global' %}
+    <div class="card grid grid-cols-2 gap-4 text-sm">
+      <div>
+        <p class="eyebrow">{{ settlement.payer|display_name }}</p>
+        <p class="mt-1 text-muted">paid <span class="money">₹{{ explanation.payer_net.paid }}</span></p>
+        <p class="text-muted">share <span class="money">₹{{ explanation.payer_net.share }}</span></p>
+        <p class="text-muted">net <span class="money">₹{{ explanation.payer_net.net }}</span></p>
+      </div>
+      <div>
+        <p class="eyebrow">{{ settlement.payee|display_name }}</p>
+        <p class="mt-1 text-muted">paid <span class="money">₹{{ explanation.payee_net.paid }}</span></p>
+        <p class="text-muted">share <span class="money">₹{{ explanation.payee_net.share }}</span></p>
+        <p class="text-muted">net <span class="money">₹{{ explanation.payee_net.net }}</span></p>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="space-y-3">
+    {% for entry in explanation.expenses %}
+      <div class="card text-sm">
+        <p class="font-medium">{{ entry.description }} <span class="money">₹{{ entry.amount }}</span></p>
+        <p class="mt-1 text-xs text-muted">{{ entry.paid_by }} paid the whole amount</p>
+        <ul class="mt-2 space-y-1 text-xs text-muted">
+          {% for share in entry.shares %}<li>{{ share.user }} share ₹{{ share.amount }}</li>{% endfor %}
+        </ul>
+        {% if entry.debts %}
+          <ul class="mt-2 space-y-1 text-xs">
+            {% for debt in entry.debts %}<li>{{ debt.from }} owes {{ debt.to }} <span class="money">₹{{ debt.amount }}</span></li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="card text-sm text-muted">No expenses between these two to show.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

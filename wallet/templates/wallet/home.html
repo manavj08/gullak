@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% load static gullak %}
+
+{% block title %}Home — Gullak{% endblock %}
+{% block page_title %}Your Gullak{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  {% for deduction in pending_deductions %}
+    <div class="card border-marigold/40 bg-marigold-soft">
+      <p class="eyebrow text-marigold">Needs a decision</p>
+      <h2 class="mt-1.5 text-lg font-bold">An emergency unblock dipped into goal money</h2>
+      <p class="mt-1 text-sm text-muted">
+        {{ deduction.amount|rupees }} came out of money you had already promised to a goal.
+        Split it across your goals below — the amounts have to add up to exactly {{ deduction.amount|rupees }}.
+      </p>
+      <form method="post" action="{% url 'goals:resolve_deduction' deduction.pk %}" class="mt-4 space-y-3">
+        {% csrf_token %}
+        {% for goal in eligible_goals %}
+          <div class="flex items-center gap-3">
+            <label class="min-w-0 flex-1 truncate text-sm" for="goal_{{ goal.pk }}">
+              {{ goal.name }} <span class="text-muted">({{ goal.allocated_amount|rupees }} promised)</span>
+            </label>
+            <input class="form-input w-32" type="number" step="0.01" min="0"
+                   id="goal_{{ goal.pk }}" name="goal_{{ goal.pk }}" placeholder="0.00">
+          </div>
+        {% empty %}
+          <p class="text-sm text-muted">No goal currently holds any money, so there is nothing to take this from.</p>
+        {% endfor %}
+        {% if eligible_goals %}<button type="submit" class="btn-primary">Apply</button>{% endif %}
+      </form>
+    </div>
+  {% endfor %}
+
+  {# Hero: the ledger tape. Where every rupee of your Gullak currently sits. #}
+  <section class="card">
+    <p class="eyebrow">Total in Gullak</p>
+    <p class="money mt-1 text-4xl font-semibold">{{ summary.total|rupees }}</p>
+
+    <div class="tape mt-4">
+      <span class="bg-marigold" style="width:{{ summary.allocated|percent_of:summary.total }}%"></span>
+      <span class="bg-mint" style="width:{{ summary.unallocated|percent_of:summary.total }}%"></span>
+    </div>
+    <div class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+      <div>
+        <p class="text-xs text-marigold">Promised to goals</p>
+        <p class="money">{{ summary.allocated|rupees }}</p>
+      </div>
+      <div>
+        <p class="text-xs text-mint">Unallocated</p>
+        <p class="money">{{ summary.unallocated|rupees }}</p>
+      </div>
+      <div>
+        <p class="text-xs text-muted">Net worth</p>
+        <p class="money">{{ summary.net_worth|rupees }}</p>
+      </div>
+    </div>
+
+    <div class="mt-5 flex flex-wrap gap-2">
+      <button type="button" class="btn-primary" data-toggle-target="block-panel" aria-expanded="false">Block money</button>
+      <button type="button" class="btn-secondary" data-toggle-target="unblock-panel" aria-expanded="false">Emergency unblock</button>
+      <a href="{% url 'wallet:account_detail' summary.account.pk %}" class="btn-ghost">Gullak history</a>
+    </div>
+
+    <div id="block-panel" hidden class="mt-4 rounded-xl border border-ink-600 bg-ink-900/50 p-4">
+      <form method="post" action="{% url 'wallet:gullak_block' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        {% for field in block_form %}{% include 'partials/_field.html' %}{% endfor %}
+        <button type="submit" class="btn-primary w-full">Block it</button>
+      </form>
+    </div>
+
+    <div id="unblock-panel" hidden class="mt-4 rounded-xl border border-chili/30 bg-chili/5 p-4">
+      <p class="mb-3 text-sm text-muted">
+        This is the deliberate way out. If it goes past your unallocated money, the rest comes
+        off your goals and you will get a notice saying which.
+      </p>
+      <form method="post" action="{% url 'wallet:gullak_unblock' %}"
+            data-confirm="Unblock this money out of your Gullak?">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        {% for field in unblock_form %}{% include 'partials/_field.html' %}{% endfor %}
+        <button type="submit" class="btn-danger w-full">Unblock</button>
+      </form>
+    </div>
+  </section>
+
+  {% if not checked_in_today %}
+    <div class="card flex flex-wrap items-center justify-between gap-3 border-marigold/30">
+      <p class="text-sm">Nothing logged today. Still on track?</p>
+      <form method="post" action="{% url 'streaks:check_in' %}">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ today|date:'Y-m-d' }}" data-local-date>
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button type="submit" class="btn-secondary btn-sm">I'm on track</button>
+      </form>
+    </div>
+  {% endif %}
+
+  <div class="flex items-center gap-2 text-sm">
+    <span aria-hidden="true">🔥</span>
+    <span class="money font-semibold">{{ streak }}</span>
+    <span class="text-muted">day streak</span>
+  </div>
+
+  <section class="grid gap-4 lg:grid-cols-2">
+    <div class="card">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-base font-bold">Net worth</h2>
+        <span class="text-xs text-muted">last 30 days</span>
+      </div>
+      <div class="mt-3 h-52"><canvas id="net-worth-chart" height="208"></canvas></div>
+      <p class="mt-2 text-xs text-muted">
+        Cash accounts are rebuilt from your ledger. Investments and loans have no dated history,
+        so their current value is held flat across the range.
+      </p>
+    </div>
+    <div class="card">
+      <div class="flex items-baseline justify-between">
+        <h2 class="text-base font-bold">Where it went</h2>
+        <span class="text-xs text-muted">last 30 days</span>
+      </div>
+      <div class="mt-3 h-52"><canvas id="spend-chart" height="208"></canvas></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="mb-3 flex items-baseline justify-between">
+      <h2 class="font-display text-lg font-bold">Accounts</h2>
+      <a href="{% url 'wallet:account_list' %}" class="text-sm text-marigold">View all</a>
+    </div>
+    {% if accounts %}
+      <div class="grid gap-3 sm:grid-cols-2">
+        {% for account in accounts %}
+          <a href="{% url 'wallet:account_detail' account.pk %}" class="card block hover:border-ink-600">
+            <p class="eyebrow">{{ account.get_category_display }}</p>
+            <p class="mt-1 truncate font-semibold">{{ account.name }}</p>
+            <p class="money mt-2 text-xl">{{ account.unblock_balance|rupees }}</p>
+            {% if account.block_balance %}
+              <p class="mt-1 text-xs text-muted">{{ account.block_balance|rupees }} blocked</p>
+            {% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card text-sm text-muted">
+        No spendable accounts yet. <a href="{% url 'wallet:account_create' %}" class="link">Add one</a> to start.
+      </div>
+    {% endif %}
+  </section>
+
+  {% if goals %}
+    <section>
+      <div class="mb-3 flex items-baseline justify-between">
+        <h2 class="font-display text-lg font-bold">Goals</h2>
+        <a href="{% url 'goals:list' %}" class="text-sm text-marigold">View all</a>
+      </div>
+      <div class="card space-y-4">
+        {% for goal in goals %}
+          <div>
+            <div class="flex items-baseline justify-between gap-3">
+              <p class="truncate text-sm font-medium">{{ goal.name }}</p>
+              <p class="money text-sm text-muted">{{ goal.allocated_amount|rupees }} / {{ goal.target_amount|rupees }}</p>
+            </div>
+            <div class="tape mt-2"><span class="bg-marigold" style="width:{{ goal.progress_percent }}%"></span></div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section>
+    <div class="mb-3 flex items-baseline justify-between">
+      <h2 class="font-display text-lg font-bold">Recent activity</h2>
+      <a href="{% url 'wallet:transaction_list' %}" class="text-sm text-marigold">View all</a>
+    </div>
+    {% if recent_transactions %}
+      <div class="card-tight">
+        {% for txn in recent_transactions %}
+          <div class="table-row">
+            <div class="min-w-0">
+              <p class="truncate text-sm">{{ txn.note|default:txn.get_category_display }}</p>
+              <p class="text-xs text-muted">{{ txn.account.name }} · {{ txn.timestamp|date:'j M' }}</p>
+            </div>
+            <p class="money text-sm {{ txn.type|direction_class }}">
+              {{ txn.type|direction_sign }}{{ txn.amount|rupees }}
+            </p>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card text-sm text-muted">
+        Nothing logged yet. <a href="{% url 'wallet:transaction_add' %}" class="link">Add your first transaction</a>.
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+{{ net_worth_json|json_script:"net-worth-data" }}
+{{ spend_json|json_script:"spend-data" }}
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'vendor/chart.umd.js' %}" defer></script>
+{% endblock %}

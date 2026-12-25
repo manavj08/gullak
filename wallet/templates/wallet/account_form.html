@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_edit %}Edit account{% else %}Add account{% endif %} — Gullak{% endblock %}
+{% block page_title %}{% if is_edit %}Edit account{% else %}Add account{% endif %}{% endblock %}
+
+{% block content %}
+<form method="post" class="card mx-auto max-w-lg">
+  {% csrf_token %}
+  {% include 'partials/_form_errors.html' %}
+
+  {% include 'partials/_field.html' with field=form.name %}
+  {% include 'partials/_field.html' with field=form.category %}
+  {% include 'partials/_field.html' with field=form.account_type %}
+  <datalist id="account-type-options">
+    {% for suggestion in form.type_suggestions %}<option value="{{ suggestion }}"></option>{% endfor %}
+  </datalist>
+
+  <div data-category-group="daily_transaction savings">
+    <div class="divider my-4"></div>
+    <p class="eyebrow mb-3">Balances</p>
+    {% include 'partials/_field.html' with field=form.unblock_balance %}
+    {% include 'partials/_field.html' with field=form.block_balance %}
+    <p class="-mt-2 mb-4 text-xs text-muted">Blocking moves money out of the spendable balance later — this is just the starting position.</p>
+  </div>
+
+  <div data-category-group="revenue_generation">
+    <div class="divider my-4"></div>
+    <p class="eyebrow mb-3">Investment</p>
+    {% include 'partials/_field.html' with field=form.principal %}
+    {% include 'partials/_field.html' with field=form.current_value %}
+    {% include 'partials/_field.html' with field=form.maturity_date %}
+  </div>
+
+  <div data-category-group="loan_debt">
+    <div class="divider my-4"></div>
+    <p class="eyebrow mb-3">What you owe</p>
+    {% include 'partials/_field.html' with field=form.credit_limit %}
+    {% include 'partials/_field.html' with field=form.amount_used %}
+    {% include 'partials/_field.html' with field=form.amount_owed %}
+    {% include 'partials/_field.html' with field=form.due_date %}
+  </div>
+
+  <div class="mt-2 flex gap-3">
+    <button type="submit" class="btn-primary">{% if is_edit %}Save changes{% else %}Add account{% endif %}</button>
+    <a href="{% url 'wallet:account_list' %}" class="btn-ghost">Cancel</a>
+  </div>
+</form>
+{% endblock %}
