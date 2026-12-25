@@ -1,37 +1,23 @@
 services:
   - type: web
-    name: gullak-backend
+    name: gullak
     runtime: python
     plan: free
-    rootDir: backend
-    buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate"
-    startCommand: "gunicorn config.wsgi:application"
+    buildCommand: |
+      pip install -r requirements.txt
+      npm install
+      npm run build:css
+      python manage.py collectstatic --no-input
+      python manage.py migrate
+    startCommand: gunicorn config.wsgi:application
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.0"
       - key: SECRET_KEY
         generateValue: true
       - key: DEBUG
         value: "False"
       - key: ALLOWED_HOSTS
-        value: "gullak-backend.onrender.com"
-      - key: CORS_ALLOWED_ORIGINS
-        value: "https://gullak-frontend.onrender.com"
-      - key: CSRF_TRUSTED_ORIGINS
-        value: "https://gullak-frontend.onrender.com"
-      - key: TIME_ZONE
-        value: "Asia/Kolkata"
-      - key: PYTHON_VERSION
-        value: "3.12.3"
-
-  - type: web
-    name: gullak-frontend
-    runtime: static
-    rootDir: frontend
-    buildCommand: "npm install && npm run build"
-    staticPublishPath: dist
-    envVars:
-      - key: VITE_API_BASE_URL
-        value: "https://gullak-backend.onrender.com/api"
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
+        value: ".onrender.com"
+      - key: WEB_CONCURRENCY
+        value: "2"

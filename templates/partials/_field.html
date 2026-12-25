@@ -1,0 +1,13 @@
+{% load gullak %}
+<div class="field">
+  {% if field.field.widget.input_type == 'checkbox' %}
+    <label class="flex items-center gap-2.5 text-sm text-paper">
+      {{ field }} <span>{{ field.label }}</span>
+    </label>
+  {% else %}
+    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<p class="mt-1.5 text-xs text-muted">{{ field.help_text }}</p>{% endif %}
+  {% field_errors field %}
+</div>

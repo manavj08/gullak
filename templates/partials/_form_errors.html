@@ -1,0 +1,5 @@
+{% if form.non_field_errors %}
+  <div class="mb-4 rounded-xl border border-chili/40 bg-chili/10 px-4 py-3 text-sm text-chili">
+    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  </div>
+{% endif %}

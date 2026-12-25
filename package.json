@@ -1,0 +1,17 @@
+{
+  "name": "gullak",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Tailwind build pipeline for the Gullak Django app.",
+  "scripts": {
+    "build:css": "tailwindcss -i ./static/src/input.css -o ./static/css/gullak.css --minify",
+    "watch:css": "tailwindcss -i ./static/src/input.css -o ./static/css/gullak.css --watch",
+    "postinstall": "node ./scripts/copy-vendor.js"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.7"
+  }
+}

@@ -1,0 +1,147 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-900 text-paper font-sans antialiased;
+    /* Faint ruled lines, like the paper ledger this replaces. */
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 31px,
+      rgba(234, 231, 224, 0.025) 31px,
+      rgba(234, 231, 224, 0.025) 32px
+    );
+  }
+
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+  }
+
+  /* Money is always mono and always lines up column to column. */
+  .money {
+    @apply font-mono tabular-nums tracking-tight;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-marigold ring-offset-2 ring-offset-ink-900;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-ink-700 bg-ink-800 p-5 shadow-card;
+  }
+
+  .card-tight {
+    @apply rounded-2xl border border-ink-700 bg-ink-800 shadow-card;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
+           transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-marigold text-ink-900 hover:bg-marigold-dark;
+  }
+
+  .btn-secondary {
+    @apply btn border border-ink-600 bg-ink-700 text-paper hover:border-muted;
+  }
+
+  .btn-ghost {
+    @apply btn text-muted hover:bg-ink-700 hover:text-paper;
+  }
+
+  .btn-danger {
+    @apply btn border border-chili/40 bg-chili/10 text-chili hover:bg-chili/20;
+  }
+
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+
+  .form-input,
+  .form-select,
+  textarea.form-input {
+    @apply w-full rounded-xl border border-ink-600 bg-ink-900/60 px-3.5 py-2.5 text-paper
+           placeholder:text-muted/60 focus:border-marigold focus:outline-none focus:ring-1 focus:ring-marigold;
+  }
+
+  .form-select {
+    @apply appearance-none bg-[length:16px] bg-[right_0.85rem_center] bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%238C93A0' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+  }
+
+  .form-label {
+    @apply mb-1.5 block text-sm font-medium text-muted;
+  }
+
+  .field {
+    @apply mb-4;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-ink-600 px-2.5 py-1
+           text-xs font-medium text-muted;
+  }
+
+  .chip-active {
+    @apply border-marigold/50 bg-marigold-soft text-marigold;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-muted;
+  }
+
+  .divider {
+    @apply border-t border-ink-700;
+  }
+
+  .link {
+    @apply text-marigold underline-offset-4 hover:underline;
+  }
+
+  /* The signature: a ledger tape showing where every rupee currently sits. */
+  .tape {
+    @apply flex h-2.5 w-full overflow-hidden rounded-full bg-ink-700;
+  }
+
+  .tape span {
+    @apply block h-full;
+  }
+
+  .nav-item {
+    @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted
+           transition-colors hover:bg-ink-700 hover:text-paper;
+  }
+
+  .nav-item-active {
+    @apply bg-marigold-soft text-marigold;
+  }
+
+  .tab {
+    @apply rounded-lg px-3 py-2 text-sm font-medium text-muted hover:text-paper;
+  }
+
+  .tab-active {
+    @apply bg-ink-700 text-paper;
+  }
+
+  .table-row {
+    @apply flex items-center justify-between gap-4 border-b border-ink-700 px-5 py-3.5 last:border-0;
+  }
+}

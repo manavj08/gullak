@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0E1116">
+  <title>{% block title %}Gullak{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/gullak.css' %}">
+</head>
+<body class="min-h-full">
+  {% block body %}
+    <div class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-5 py-10">
+      <a href="{% url 'accounts:landing' %}" class="mb-8 flex items-center gap-2.5">
+        {% include 'partials/_mark.html' with size=30 %}
+        <span class="font-display text-2xl font-bold">Gullak</span>
+      </a>
+      {% include 'partials/_messages.html' %}
+      <div class="animate-rise-in">{% block content %}{% endblock %}</div>
+    </div>
+  {% endblock %}
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{% with view_name=request.resolver_match.view_name namespace=request.resolver_match.namespace %}
+{% if compact %}
+  <a href="{% url 'wallet:home' %}" class="flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium {% if namespace == 'wallet' and view_name == 'wallet:home' %}text-marigold{% else %}text-muted{% endif %}">
+    <span aria-hidden="true">🏠</span>Home
+  </a>
+  <a href="{% url 'wallet:account_list' %}" class="flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium {% if 'account' in view_name %}text-marigold{% else %}text-muted{% endif %}">
+    <span aria-hidden="true">🏦</span>Accounts
+  </a>
+  <a href="{% url 'wallet:transaction_add' %}" class="flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold text-ink-900">
+    <span class="grid h-8 w-8 place-items-center rounded-full bg-marigold text-lg leading-none" aria-hidden="true">+</span>
+    <span class="text-marigold">Add</span>
+  </a>
+  <a href="{% url 'goals:list' %}" class="flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium {% if namespace == 'goals' %}text-marigold{% else %}text-muted{% endif %}">
+    <span aria-hidden="true">🎯</span>Goals
+  </a>
+  <a href="{% url 'splits:group_list' %}" class="flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium {% if namespace == 'splits' %}text-marigold{% else %}text-muted{% endif %}">
+    <span aria-hidden="true">🧾</span>Splits
+  </a>
+{% else %}
+  <a href="{% url 'wallet:home' %}" class="nav-item {% if view_name == 'wallet:home' %}nav-item-active{% endif %}"><span aria-hidden="true">🏠</span>Home</a>
+  <a href="{% url 'wallet:account_list' %}" class="nav-item {% if 'account' in view_name %}nav-item-active{% endif %}"><span aria-hidden="true">🏦</span>Accounts</a>
+  <a href="{% url 'wallet:transaction_list' %}" class="nav-item {% if 'transaction' in view_name %}nav-item-active{% endif %}"><span aria-hidden="true">📒</span>Transactions</a>
+  <a href="{% url 'goals:list' %}" class="nav-item {% if namespace == 'goals' %}nav-item-active{% endif %}"><span aria-hidden="true">🎯</span>Goals</a>
+  <a href="{% url 'social:shared_account_list' %}" class="nav-item {% if namespace == 'social' and view_name != 'social:notifications' %}nav-item-active{% endif %}"><span aria-hidden="true">👥</span>Shared</a>
+  <a href="{% url 'splits:group_list' %}" class="nav-item {% if namespace == 'splits' %}nav-item-active{% endif %}"><span aria-hidden="true">🧾</span>Splits</a>
+{% endif %}
+{% endwith %}
